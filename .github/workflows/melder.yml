@@ -1,0 +1,26 @@
+name: Melder
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: melder
+
+jobs:
+  suchen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 melder.py
+        env:
+          EBAY_APP_ID: ${{ secrets.EBAY_APP_ID }}
+          EBAY_CERT_ID: ${{ secrets.EBAY_CERT_ID }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+      - run: |
+          git config user.name "melder"
+          git config user.email "melder@users.noreply.github.com"
+          git add gesehen.json
+          git diff --cached --quiet || git commit -m "Gesehene Artikel"
+          git push
