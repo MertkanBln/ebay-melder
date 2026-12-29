@@ -7,13 +7,36 @@ from gemeinsam import SETS, wortform
 
 NAMEN = {"delta reign": "Delta-Herrschaft", "mega evolution": "Mega-Entwicklung",
          "30th celebration": "30 Jahre", "obsidian flames": "Obsidianflammen",
-         "scarlet violet": "Karmesin & Purpur", "sword shield": "Schwert & Schild"}
+         "scarlet violet": "Karmesin & Purpur", "sword shield": "Schwert & Schild", "sun moon": "Sonne & Mond"}
 VARIANTEN = {"ice rider calyrex": "Schimmelreiter-Coronospa",
              "shadow rider calyrex": "Rappenreiter-Coronospa", "roaring moon": "Donnersichel",
              "iron valiant": "Eisenkrieger", "iron leaves": "Eisenblatt",
              "walking wake": "Windewoge", "mega lucario": "Mega-Lucario",
-             "mega gardevoir": "Mega-Guardevoir", "koraidon": "Koraidon", "miraidon": "Miraidon"}
+             "mega gardevoir": "Mega-Guardevoir", "fjul": "mit Nachtara", "gvse": "mit Psiana", "koraidon": "Koraidon", "miraidon": "Miraidon"}
 ERSCHIENEN = {
+    "base set": "1999-01", "jungle": "1999-06", "fossil": "1999-10", "base set 2": "2000-02",
+    "team rocket": "2000-04", "gym heroes": "2000-08", "gym challenge": "2000-10",
+    "neo genesis": "2000-12", "neo discovery": "2001-06", "neo revelation": "2001-09",
+    "neo destiny": "2002-02", "legendary collection": "2002-05", "expedition base set": "2002-09",
+    "aquapolis": "2003-01", "skyridge": "2003-05", "ex ruby sapphire": "2003-07",
+    "ex sandstorm": "2003-09", "ex dragon": "2003-11", "ex team magma vs team aqua": "2004-03",
+    "ex hidden legends": "2004-06", "ex firered leafgreen": "2004-09",
+    "ex team rocket returns": "2004-11", "ex deoxys": "2005-02", "ex emerald": "2005-05",
+    "ex unseen forces": "2005-08", "ex delta species": "2005-10", "ex legend maker": "2006-02",
+    "ex holon phantoms": "2006-05", "ex crystal guardians": "2006-08",
+    "ex dragon frontiers": "2006-11", "ex power keepers": "2007-02", "diamond pearl": "2007-05",
+    "mysterious treasures": "2007-08", "secret wonders": "2007-11", "great encounters": "2008-02",
+    "majestic dawn": "2008-05", "legends awakened": "2008-08", "stormfront": "2008-11",
+    "platinum": "2009-02", "rising rivals": "2009-05", "supreme victors": "2009-08",
+    "arceus": "2009-11", "heartgold soulsilver": "2010-02", "unleashed": "2010-05",
+    "undaunted": "2010-08", "triumphant": "2010-11", "call of legends": "2011-02",
+    "black white": "2011-04", "emerging powers": "2011-08", "noble victories": "2011-11",
+    "next destinies": "2012-02", "dark explorers": "2012-05", "dragons exalted": "2012-08",
+    "boundaries crossed": "2012-11", "plasma freeze": "2013-05", "legendary treasures": "2013-11",
+    "xy": "2014-02", "flashfire": "2014-05", "primal clash": "2015-02", "double crisis": "2015-03",
+    "breakthrough": "2015-11", "evolutions": "2016-11", "sun moon": "2017-02",
+    "ultra prism": "2018-02", "sword shield": "2020-02", "battle styles": "2021-03",
+    "evolving skies": "2021-08",
     "plasma storm": "2013-02", "plasma blast": "2013-08", "furious fists": "2014-08",
     "phantom forces": "2014-11", "roaring skies": "2015-05", "ancient origins": "2015-08",
     "breakpoint": "2016-02", "generations": "2016-02", "fates collide": "2016-05",
@@ -58,7 +81,8 @@ PROMO = {
     "perfect order": "Balgoras", "chaos rising": "Fynx", "pitch black": "Zarude",
     "30th celebration": "Nidorina", "delta reign": "Kyogre", "flowing fists": "Riolu",
 }
-UVP = {"Top-Trainer-Box": 5499, "Boosterbundle": 2999, "18er Display": 8982, "Display": 17964}
+UVP = {"Top-Trainer-Box": 5499, "Boosterbundle": 2999, "18er Display": 8982, "36er Display": 17964,
+       "Booster": 499, "Pokémon-Center-Box": 6199}
 
 
 def zerlege(name):
@@ -81,16 +105,30 @@ def deutsch(name):
     return d + (" " + VARIANTEN.get(variante, variante.title()) if variante else "")
 
 
-def info(name, art):
+def info(name, art, plus=False, bonus=False):
     """Alles für die Produktansicht: erschienen, Booster, UVP, Inhalt"""
     satz, variante = zerlege(name)
     wann = ERSCHIENEN.get(satz, "")
     ergebnis = {"e": f"{MONATE[int(wann[5:]) - 1]} {wann[:4]}" if wann else "", "i": []}
-    if wann >= "2023-03":  # ab Karmesin & Purpur gilt die heutige Preisliste
+    if wann >= ("2025-09" if art == "Pokémon-Center-Box" else "2023-03"):  # ab Karmesin & Purpur gilt die heutige Preisliste
         ergebnis["u"] = UVP[art]
+    if art == "Booster":
+        return ergebnis
+    if art == "Pokémon-Center-Box":
+        if wann >= "2023-03" or satz in ("pokemon go", "crown zenith"):
+            ergebnis["b"] = 11 if wann >= "2023-03" else 12
+            ergebnis["i"] = [f"{ergebnis['b']} Boosterpacks", "2 Promokarten, eine mit Center-Stempel",
+                             "Kartenhüllen, Zubehör und Sammelbox"]
+        return ergebnis
     if art != "Top-Trainer-Box":
-        ergebnis["b"] = {"Boosterbundle": 6, "18er Display": 18, "Display": 36}[art]
-        ergebnis["i"] = [f"{ergebnis['b']} Boosterpacks", "Kein Zubehör, nur Booster"]
+        ergebnis["b"] = {"Boosterbundle": 6, "18er Display": 18, "36er Display": 36}[art]
+        ergebnis["i"] = [f"{ergebnis['b']} Boosterpacks",
+                         "1 Bonus-Karte" if bonus else "Kein Zubehör, nur Booster"]
+        return ergebnis
+    if plus:  # Schwert & Schild Top-Trainer-Box Plus
+        ergebnis["b"] = 12
+        ergebnis["i"] = ["12 Boosterpacks aus 4 Sets", "1 Promokarte " + variante.split()[-1].title() + "-V",
+                         "Kartenhüllen, Energiekarten und Zubehör"]
         return ergebnis
     if not wann:
         return ergebnis

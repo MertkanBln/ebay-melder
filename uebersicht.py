@@ -199,7 +199,8 @@ def preise_original():
     liste = []
     for p in namen:
         w = werte.get(p["idProduct"], {})
-        liste.append([p["idProduct"], p["name"], cent(w.get("trend")), cent(w.get("low"))])
+        liste.append([p["idProduct"], p["name"], cent(w.get("trend")), cent(w.get("low")),
+                      p["idCategory"], p["idExpansion"]])
     return guide["createdAt"][:10], liste
 
 
@@ -207,7 +208,8 @@ def preise_spiegel():
     """Dieselben Zahlen als Kopie, falls die Originaldatei nicht erreichbar ist"""
     namen, guide = abruf(SPIEGEL + "products.json"), abruf(SPIEGEL + "latest.json")
     werte = {w[0]: w for w in guide["rows"]}
-    liste = [[p[0], p[1], cent(werte.get(p[0], [0] * 3)[2]), cent(werte.get(p[0], [0] * 3)[1])]
+    liste = [[p[0], p[1], cent(werte.get(p[0], [0] * 3)[2]), cent(werte.get(p[0], [0] * 3)[1]),
+              p[3], p[2]]
              for p in namen["rows"] if p[3] != 51]  # 51 = Einzelkarten
     return guide["sourceCreatedAt"][:10], liste
 
@@ -215,7 +217,7 @@ def preise_spiegel():
 def hole_preise():
     try:
         alt = abruf(f"{SEITE}preise.json?t={int(time.time())}")
-        assert alt["p"] and alt["geholt"]
+        assert len(alt["p"][0]) == 6 and alt["geholt"]
     except Exception:
         alt = None
     if alt and time.time() - alt["geholt"] < 6 * 3600:
@@ -315,7 +317,30 @@ font-size:11px;font-weight:800;padding:5px 8px;border-radius:99px}
 input,select{width:100%;box-sizing:border-box;padding:12px;margin-bottom:8px;
 border-radius:12px;border:1px solid #2a3040;background:#171b25;color:#eef;
 font-size:16px}
-.reihe{display:flex;gap:8px;overflow-x:auto;margin-bottom:8px}
+.reihe{display:flex;gap:8px;overflow-x:auto;margin:0 -16px 10px 0;padding-right:16px;scrollbar-width:none}
+.reihe::-webkit-scrollbar{display:none}
+.fz{display:flex;gap:8px;margin-bottom:10px}
+.fz .in{flex:1;min-width:0;display:flex;align-items:center;padding-left:14px;border:1px solid #2a3040;border-radius:14px;background:#171b25;color:#8b93a7}
+.fz .in:focus-within{border-color:#ffcb05}
+.fz .in svg{flex:none}
+.fz input{flex:1;min-width:0;min-height:50px;margin:0;padding:0 12px 0 9px;border:0;outline:0;background:none;-webkit-appearance:none;appearance:none}
+#fb{position:relative;flex:none;display:flex;align-items:center;gap:8px;min-height:50px;padding:0 15px;border-radius:14px;font-size:15px;font-weight:700}
+#fb svg{color:#ffcb05}
+#fb i{position:absolute;top:-7px;right:-6px;display:grid;place-items:center;min-width:22px;height:22px;border-radius:99px;background:#ffcb05;color:#111;font-size:12px;font-style:normal;font-weight:800}
+#fa{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:12px}
+#fa button{min-height:38px;padding:0 12px;border:1px solid #ffcb05;border-radius:10px;background:none;color:#ffcb05;font-weight:700}
+#fo{position:fixed;inset:0;z-index:8;background:rgba(0,0,0,.6)}
+#fs{position:fixed;left:0;right:0;bottom:0;z-index:9;box-sizing:border-box;max-width:520px;max-height:92vh;margin:0 auto;padding:18px 16px calc(16px + env(safe-area-inset-bottom));overflow-y:auto;border-top:1px solid #2a3040;border-radius:22px 22px 0 0;background:#171b25}
+.fk{display:flex;align-items:center;justify-content:space-between}
+.fk h3{margin:0;font-size:24px}
+#zr{min-height:44px;padding:0 4px;border:0;background:none;color:#ffcb05;font-size:15px;font-weight:700}
+#zr:disabled{color:#8b93a7}
+#fs h4{margin:15px 0 8px;color:#c9d0e0;font-size:15px;font-weight:600}
+.fg{display:flex;flex-wrap:wrap;gap:7px}
+.fg button{min-height:44px;padding:0 14px;border:0;border-radius:12px;background:#1f2533;color:#c9d0e0;font-size:15px;font-weight:600}
+.fg button[aria-pressed=true]{background:#ffcb05;color:#111;font-weight:800}
+#fs .zwei input{min-height:50px;border:0;background:#1f2533}
+#fl{width:100%;min-height:54px;margin-top:18px;border:0;border-radius:14px;background:#ffcb05;color:#111;font-size:17px;font-weight:800}
 button{white-space:nowrap;padding:9px 14px;border-radius:99px;font-size:14px;
 border:1px solid #2a3040;background:#171b25;color:#eef}
 button.an{background:#ffcb05;color:#111;font-weight:700}
@@ -365,8 +390,8 @@ text-decoration:none}
 .p{font-size:18px;font-weight:700;margin:6px 0}
 .zwei{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
 .zwei input,.zwei select{margin:0;min-width:0}
-#zr{margin-bottom:8px;color:#ffcb05;border-color:#ffcb05}
-#leer{color:#c9d0e0;text-align:center;padding:30px 0}
+#leer{color:#c9d0e0;text-align:center;padding:22px 0 30px}
+#lz{min-height:46px;border-color:#ffcb05;color:#ffcb05;font-weight:700}
 .k{position:relative}
 .hz{position:absolute;top:8px;right:8px;width:42px;height:42px;padding:0;
 background:rgba(14,17,23,.8);font-size:20px;line-height:1}
@@ -441,7 +466,8 @@ text-decoration:none;border-top:1px solid #2a3040;font-size:14px}
 
 JS = """
 const q=document.getElementById('q');
-const s=document.getElementById('s');
+const s={value:'neu'}; // Sortierung
+const wahl={sp:'',la:''};  // Sprache und Land
 var gebaut;
 let g='alle', art='alle';
 const el=id=>document.getElementById(id);
@@ -454,8 +480,8 @@ function passt(k){
   if(art=='herz'&&!herz.includes(d.id)) return false;
   if((art=='sofort'||art=='auktion')&&d.a!=art) return false;
   if(s.value=='bald'&&(!d.e||Date.parse(d.e)<Date.now())) return false;
-  if(el('sp').value&&!d.s.split(' ').includes(el('sp').value)) return false;
-  if(el('la').value&&!el('la').value.split(' ').includes(d.l)) return false;
+  if(wahl.sp&&!d.s.split(' ').includes(wahl.sp)) return false;
+  if(wahl.la&&!wahl.la.split(' ').includes(d.l)) return false;
   if(von!==null&&+d.p<von||bis!==null&&+d.p>bis) return false;
   return d.t.includes(q.value.toLowerCase().trim());
 }
@@ -473,8 +499,7 @@ function zeigen(){
     if(!sec.hidden) alle+=n;
   });
   el('leer').hidden=alle>0;
-  el('zr').hidden=!(q.value||g!='alle'||art!='alle'||s.value!='neu'
-    ||['sp','la','pv','pb'].some(i=>el(i).value));
+  filterZeigen(alle);
   if(typeof gebaut!='undefined') bald();
 }
 function sortieren(){
@@ -499,25 +524,62 @@ function herzen(){
     };
   });
 }
+// Filter: Knöpfe im Fenster, aktive Filter stehen als Schilder unter der Suche
+const GRUND={s:'neu',art:'alle',sp:'',la:''};
+const stand=f=>f=='s'?s.value:f=='art'?art:wahl[f];
+function setzen(f,v){
+  if(f=='s'){s.value=v;sortieren();}
+  else if(f=='art') art=v;
+  else if(f=='preis') el('pv').value=el('pb').value='';
+  else wahl[f]=v;
+  zeigen();
+}
+const knopfVon=(f,v)=>[...document.querySelectorAll(".fg[data-f='"+f+"'] button")].find(b=>b.dataset.v==v);
+const aktiveFilter=()=>Object.keys(GRUND).filter(f=>stand(f)!=GRUND[f])
+  .concat(zahl(el('pv'))!==null||zahl(el('pb'))!==null?['preis']:[]);
+function gefiltert(){return !!(q.value.trim()||g!='alle'||aktiveFilter().length);}
+function filterZeigen(alle){
+  const l=aktiveFilter();
+  document.querySelectorAll('.fg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v==stand(b.parentNode.dataset.f)));
+  el('fn').hidden=!l.length;el('fn').textContent=l.length;
+  el('fb').setAttribute('aria-label',l.length?'Filter, '+l.length+' aktiv':'Filter');
+  el('zr').disabled=!l.length;
+  el('fl').textContent=alle==1?'1 Angebot anzeigen':alle+' Angebote anzeigen';
+  el('fa').hidden=!l.length;
+  el('fa').replaceChildren(...l.map(f=>{
+    const b=document.createElement('button'), von=zahl(el('pv')), bis=zahl(el('pb'));
+    const text=f!='preis'?knopfVon(f,stand(f)).textContent:von===null?'bis '+bis+' €':bis===null?'ab '+von+' €':von+' bis '+bis+' €';
+    b.type='button';b.textContent=text+' ✕';b.setAttribute('aria-label',text+' entfernen');
+    b.onclick=()=>setzen(f,GRUND[f]);
+    return b;
+  }));
+}
+function filterAuf(auf){
+  el('fo').hidden=el('fs').hidden=!auf;
+  document.body.style.overflow=auf?'hidden':'';
+  if(auf) el('fs').scrollTop=0;
+}
+document.querySelectorAll('.fg button').forEach(b=>b.onclick=()=>setzen(b.parentNode.dataset.f,b.dataset.v));
+el('fb').onclick=()=>filterAuf(true);
+el('fo').onclick=el('fl').onclick=()=>filterAuf(false);
+['pv','pb'].forEach(i=>{
+  el(i).oninput=zeigen;
+  el(i).onkeydown=e=>{if(e.key=='Enter') el(i).blur();};
+});
+const produktKnoepfe=[...document.querySelectorAll('.reihe button')];
+function produkt(b){
+  produktKnoepfe.forEach(x=>x.classList.toggle('an',x==b));
+  g=b.dataset.g;
+  zeigen();
+}
+produktKnoepfe.forEach(b=>b.onclick=()=>produkt(b));
 el('zr').onclick=()=>{
-  q.value='';s.value='neu';g=art='alle';
-  ['sp','la','pv','pb'].forEach(i=>el(i).value='');
-  document.querySelectorAll('.reihe').forEach(r=>r.querySelectorAll('button')
-    .forEach((b,i)=>b.classList.toggle('an',i==0)));
+  s.value='neu';art='alle';wahl.sp=wahl.la='';el('pv').value=el('pb').value='';
   sortieren();zeigen();
 };
-['sp','la'].forEach(i=>el(i).onchange=zeigen);
-['pv','pb'].forEach(i=>el(i).oninput=zeigen);
-document.querySelectorAll('.reihe button').forEach(b=>b.onclick=()=>{
-  b.parentNode.querySelectorAll('button')
-    .forEach(x=>x.classList.remove('an'));
-  b.classList.add('an');
-  if(b.dataset.g) g=b.dataset.g;
-  else art=b.dataset.a;
-  zeigen();
-});
+el('lz').onclick=()=>{q.value='';el('zr').onclick();produkt(produktKnoepfe[0]);};
 q.oninput=zeigen;
-s.onchange=()=>{sortieren();zeigen();};
+q.onkeydown=e=>{if(e.key=='Enter') q.blur();};
 // NEU: alles, was beim letzten Besuch noch nicht da war (Pause ab 30 Minuten)
 (()=>{
   const ids=[...document.querySelectorAll('.k')].map(k=>k.dataset.id);
@@ -621,7 +683,7 @@ function bald(){
     schon.add(d.id);
     return true;
   }).sort((x,y)=>Date.parse(x.dataset.e)-Date.parse(y.dataset.e));
-  box.hidden=!liste.length||!$('zr').hidden;
+  box.hidden=!liste.length||gefiltert();
   if(box.hidden) return;
   const neu=(art,klasse,text)=>{
     const x=document.createElement(art);
@@ -1541,52 +1603,20 @@ seite = [
     "<div id='nm' role='status' hidden></div>",
     push_status(),
     "<div id='eb' hidden></div>",
-    "<input id='q' placeholder='Suchen…'>",
-    "<select id='s'>",
-    "<option value='neu'>Neueste zuerst</option>",
-    "<option value='bald'>Endet bald (Auktionen)</option>",
-    "<option value='billig'>Günstigste zuerst</option>",
-    "<option value='teuer'>Teuerste zuerst</option>",
-    "<option value='cm'>Günstig gegenüber Cardmarket</option>",
-    "</select>",
+    "<div class='fz'><label class='in'>" + zeichen("M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13M15.5 15.5L21 21", 20)
+    + "<input id='q' type='search' placeholder='Suchen' aria-label='Angebote durchsuchen'></label>"
+    "<button id='fb' type='button' aria-haspopup='dialog'>"
+    + zeichen("M4 7h9M19 7h1M4 17h1M11 17h9M13.4 7a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0-5.2 0"
+              "M5.4 17a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0-5.2 0", 20)
+    + "Filter<i id='fn' hidden></i></button></div>",
     "<div class='reihe'>",
     "<button class='an' data-g='alle'>Alle Produkte</button>",
 ]
 for i, name in enumerate(gruppen):
     seite.append(f"<button data-g='{i}'>{html.escape(name)}</button>")
 seite += [
-    "</div><div class='reihe'>",
-    "<button class='an' data-a='alle'>Alles</button>",
-    "<button data-a='sofort'>Sofort-Kauf</button>",
-    "<button data-a='auktion'>Auktion</button>",
-    "<button data-a='herz'>❤️ Gemerkt</button>",
-    "<button data-a='aus'>Ausgeblendet</button></div>",
-    "<div class='zwei'><select id='sp' aria-label='Sprache'>",
-    "<option value=''>Alle Sprachen</option><option value='de'>Deutsch</option>",
-    "<option value='en'>Englisch</option>",
-    "<option value='x'>Nicht erkennbar</option></select>",
-    "<select id='la' aria-label='Standort'><option value=''>Alle Länder</option>",
-    "<option value='de'>Deutschland</option>",
-    "<option value='de eu'>EU mit Deutschland</option>",
-    "<option value='welt'>Außerhalb der EU</option></select>",
-    "<input id='pv' inputmode='decimal' placeholder='Preis von €'>",
-    "<input id='pb' inputmode='decimal' placeholder='Preis bis €'></div>",
-    "<button id='zr' hidden>✕ Filter zurücksetzen</button>",
+    "</div><div id='fa' hidden></div>",
 ]
-seite += [
-    f"<details class='weg'><summary>Nicht mehr online · <b>{len(weg)}</b></summary>",
-    "<p>Verkauft, beendet oder gelöscht. Antippen zeigt bei eBay, was es war.</p>",
-]
-for name in dict.fromkeys(w[0] for w in weg.values()):
-    seite.append(f"<h3>{html.escape(name)}</h3>")
-    liste = [(w[1], n) for n, w in weg.items() if w[0] == name]
-    for datum, n in sorted(liste, reverse=True):
-        tag = datetime.fromisoformat(datum).strftime("%d.%m.%Y")
-        seite.append(
-            f"<a href='https://www.ebay.de/itm/{html.escape(n)}'>"
-            f"Artikel {html.escape(n)}<span>{tag}</span></a>"
-        )
-seite.append("</details>")
 for i, (name, angebote) in enumerate(gruppen.items()):
     seite.append(f"<section data-g='{i}'>")
     seite.append(f"<h2>{html.escape(name)} · <b>{len(angebote)}</b></h2>")
@@ -1607,7 +1637,44 @@ ZEITEN = [
     (2880, "2 Tage"),
 ]
 SCHNELL = (10, 30, 60)
-seite.append("<p id='leer' hidden>Keine passenden Angebote.</p>")
+seite.append("<div id='leer' hidden><p>Keine passenden Angebote.</p>"
+             "<button type='button' id='lz'>Filter zurücksetzen</button></div>")
+seite += [
+    f"<details class='weg'><summary>Nicht mehr online · <b>{len(weg)}</b></summary>",
+    "<p>Verkauft, beendet oder gelöscht. Antippen zeigt bei eBay, was es war.</p>",
+]
+for name in dict.fromkeys(w[0] for w in weg.values()):
+    seite.append(f"<h3>{html.escape(name)}</h3>")
+    liste = [(w[1], n) for n, w in weg.items() if w[0] == name]
+    for datum, n in sorted(liste, reverse=True):
+        tag = datetime.fromisoformat(datum).strftime("%d.%m.%Y")
+        seite.append(
+            f"<a href='https://www.ebay.de/itm/{html.escape(n)}'>"
+            f"Artikel {html.escape(n)}<span>{tag}</span></a>"
+        )
+seite.append("</details>")
+
+
+def filter_gruppe(name, titel, werte):
+    """Eine Zeile Auswahlknöpfe im Filter-Fenster"""
+    knoepfe = "".join(f"<button type='button' data-v='{w}'>{t}</button>" for w, t in werte)
+    return f"<h4>{titel}</h4><div class='fg' role='group' aria-label='{titel}' data-f='{name}'>{knoepfe}</div>"
+
+
+seite.append(
+    "<div id='fo' hidden></div><div id='fs' role='dialog' aria-labelledby='ft' hidden>"
+    "<div class='fk'><h3 id='ft'>Filter</h3><button type='button' id='zr'>Zurücksetzen</button></div>"
+    + filter_gruppe("s", "Sortieren", [("neu", "Neueste"), ("bald", "Endet bald"), ("billig", "Günstigste"),
+                                       ("teuer", "Teuerste"), ("cm", "Cardmarket-Vorteil")])
+    + filter_gruppe("art", "Angebot", [("alle", "Alles"), ("sofort", "Sofort-Kauf"), ("auktion", "Auktion"),
+                                       ("herz", "Gemerkt"), ("aus", "Ausgeblendet")])
+    + filter_gruppe("sp", "Sprache", [("", "Alle"), ("de", "Deutsch"), ("en", "Englisch"), ("x", "Unklar")])
+    + filter_gruppe("la", "Land", [("", "Alle"), ("de", "Deutschland"), ("de eu", "EU"),
+                                   ("welt", "Außerhalb der EU")])
+    + "<h4>Preis</h4><div class='zwei'>"
+    "<input id='pv' inputmode='decimal' enterkeyhint='done' placeholder='von €' aria-label='Preis von'>"
+    "<input id='pb' inputmode='decimal' enterkeyhint='done' placeholder='bis €' aria-label='Preis bis'></div>"
+    "<button type='button' id='fl'></button></div>")
 seite.append(
     "<div id='bd' hidden></div><div id='bb' role='dialog' hidden><div id='b1'>"
     "<h3>Wann erinnern?</h3><p id='bn'></p><div id='bz'>"
@@ -1740,4 +1807,4 @@ if os.path.exists("_site/markt.html"):
     with open("_site/markt.html", encoding="utf-8") as f:
         inhalt = f.read()
     with open("_site/markt.html", "w", encoding="utf-8") as f:
-        f.write(inhalt.replace("</head>", f"<script>window.MARKT={daten}</script></head>", 1))
+        f.write(inhalt.replace("</head>", f"<script>window.MARKT={daten};window.BAUNR={BAU}</script></head>", 1))

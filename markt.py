@@ -4,10 +4,11 @@ import re
 import time
 from datetime import date, datetime, timedelta, timezone
 
+import katalog
 from produktinfo import deutsch, info
 
 SPIEGEL = "https://raw.githubusercontent.com/ZyzyThePizi/pokemon-price-data/main/prices/"
-ARTEN = [(" Booster Box (18 Boosters)", "18er Display"), (" Booster Box", "Display"),
+ARTEN = [(" Booster Box (18 Boosters)", "18er Display"), (" Booster Box", "36er Display"),
          (" Elite Trainer Box", "Top-Trainer-Box"), (" Booster Bundle", "Boosterbundle")]
 TAGE = 100  # so viele Tage bleiben gespeichert
 SPANNEN = {7: 5, 14: 5, 30: 8, 90: 15}  # Tage: so oft muss sich der Preis bewegt haben
@@ -36,7 +37,8 @@ def verlauf(preise, lade, abruf):
         alt = {}
     try:  # Verlauf seit September 2026, damit 30 und 90 Tage sofort gehen
         with open("verlauf_start.json", encoding="utf-8") as f:
-            alt = {**json.load(f), **alt}
+            for t, w in json.load(f).items():
+                alt[t] = {**w, **alt.get(t, {})}
     except (OSError, ValueError):
         pass
     if not preise:
@@ -44,7 +46,7 @@ def verlauf(preise, lade, abruf):
     heute = date.fromisoformat(preise["stand"])
     grenze = (heute - timedelta(days=TAGE)).isoformat()
     tage = {t: w for t, w in alt.items() if grenze <= t <= heute.isoformat()}
-    ids = auswahl(preise["p"])
+    ids = {**auswahl(preise["p"]), **katalog.einteilen(preise["p"])}
     tage[heute.isoformat()] = {str(p[0]): p[2] for p in preise["p"] if p[0] in ids}
     for zurueck in range(1, 15):
         tag = heute - timedelta(days=zurueck)
@@ -59,13 +61,19 @@ def verlauf(preise, lade, abruf):
     return dict(sorted(tage.items()))
 
 
+def vergleichstag(preise, tage, spanne):
+    """Der gespeicherte Tag, der dem Anfang des Zeitraums am nächsten liegt"""
+    ziel = date.fromisoformat(preise["stand"]) - timedelta(days=spanne)
+    start = min(tage, key=lambda t: abs((date.fromisoformat(t) - ziel).days))
+    # bei kurzen Zeiträumen höchstens zwei Tage daneben
+    return start if abs((date.fromisoformat(start) - ziel).days) <= (2 if spanne < 30 else 5) else None
+
+
 def trends(preise, tage, spanne):
     """Die größten Gewinner und Verlierer, nur Produkte, die regelmäßig verkauft werden"""
     ende = date.fromisoformat(preise["stand"])
-    ziel = ende - timedelta(days=spanne)
-    # der Vergleichstag darf bei kurzen Zeiträumen höchstens zwei Tage danebenliegen
-    start = min(tage, key=lambda t: abs((date.fromisoformat(t) - ziel).days))
-    if abs((date.fromisoformat(start) - ziel).days) > (2 if spanne < 30 else 5):
+    start = vergleichstag(preise, tage, spanne)
+    if not start:
         return None
     zeit = [t for t in tage if start <= t <= ende.isoformat()]
     liste = []
@@ -154,6 +162,8 @@ def baue(preise, abruf, seite, text, falten):
             ergebnis["p"] = produkte(preise, tage, listen)
             ergebnis["tage"] = list(tage)
             ergebnis["trends"] = listen
+            ergebnis["von"] = {str(n): vergleichstag(preise, tage, n) for n in SPANNEN}
+            katalog.baue(preise, tage)
     except Exception as fehler:
         print("Trends übersprungen:", repr(fehler))
     try:
