@@ -233,7 +233,7 @@ FIGUREN = {"simsala": "alakazam", "baojian": "chien pao", "eisenhals": "iron jug
            "despotar": "tyranitar", "liberlo": "cinderace", "gortrom": "rillaboom",
            "intelleon": "inteleon"}
 FUELL = set("""pokemon tcg karten sammelkarten sammelkartenspiel kartenspiel booster boosters
-boosterpacks packs pack display box boosterbox er 18 18er 36 36er 1 1x sv sv01 sv1 kp01 kp1 de deu deutsch
+boosterpacks packs pack display box boosterbox er 18 18er 18x 36 36er 36x 1 1x sv sv01 sv1 kp01 kp1 de deu deutsch
 deutsche deutsches german ger englisch english en eng neu new ovp sealed versiegelt original
 originalverpackt und and mit in the x top scarlet violet sword shield sun moon trainer elite etb ttb
 versand kostenlos blitzversand sofort lieferbar ungeöffnet inkl set serie series""".split())
@@ -253,7 +253,10 @@ CM_NAMEN = {wortform(p[1]).strip(): p for p in (preise or {"p": []})["p"]}
 
 
 def cm_produkt(titel):
-    if UNSICHER.search(titel):
+    # "2x Booster" beschreibt den Inhalt, "2x Booster Box" sind mehrere Stück
+    ohne_inhalt = re.sub(r"\b\d{1,2}\s?x?\s?(booster|boosterpacks?|packs?|karten)\b"
+                         r"(?![\s-]*(box|display|bundle))", " ", titel, flags=re.IGNORECASE)
+    if UNSICHER.search(ohne_inhalt):
         return None
     t = wortform(titel)
     for deutsch, englisch in {**SETS, **FIGUREN}.items():
@@ -261,6 +264,8 @@ def cm_produkt(titel):
     t = t.replace(" karmesin und purpur ", " scarlet violet ").replace(" schwert und schild ", " sword shield ")
     t = t.replace(" kollektion ", " collection ").replace(" knockout ", " knock out ")
     if " knock out " in t and " collection " in t:
+        if " display " in t or " karton " in t:
+            return None  # ganzer Karton mit mehreren Stück
         if re.search(r" 30( jahre| jahr|th| jubiläum) ", t):
             return CM_NAMEN.get("30th celebration knock out collection")
         treffer = [p for n, p in CM_NAMEN.items() if " knock out collection " in f" {n} "
@@ -289,8 +294,8 @@ def cm_produkt(titel):
         return None
     if trainer:
         return CM_NAMEN.get(name + ende)
-    klein = re.search(r" (18|18er) ", t)
-    gross = re.search(r" (36|36er) ", t)
+    klein = re.search(r" (18|18er|18x) ", t)
+    gross = re.search(r" (36|36er|36x) ", t)
     if bool(klein) == bool(gross):  # Größe steht nicht (eindeutig) im Titel
         return None
     return CM_NAMEN.get(name + ende + (" 18 boosters" if klein else ""))
@@ -303,7 +308,7 @@ def cm_vergleich(a, gesamt, auktion, porto):
         return "", "", ""
     wert = p[2] / 100
     weniger = wert - gesamt
-    if not auktion and not 0.4 < gesamt / wert < 4:
+    if gesamt / wert > 4 or not auktion and gesamt / wert < 0.4:
         return "", "", ""  # passt nicht zusammen, vermutlich etwas anderes
     zeile = f"<div class='cv'>Cardmarket {in_euro(wert)}"
     if porto is None:
@@ -435,6 +440,7 @@ background:rgba(14,17,23,.8);font-size:20px;line-height:1}
 .k em{color:#ffb74d;font-style:normal}
 .a{font-size:11px;padding:3px 8px;border-radius:99px;background:#1f6f4a}
 .a.auktion{background:#a34a12}
+.k .a{color:#fff}
 .k .d{color:#8b93a7;font-size:12px;line-height:1.4;padding:0;margin-top:10px}
 .k .d.e{color:#ffcb05;margin-top:6px}
 .weg{background:#171b25;border:1px solid #2a3040;border-radius:14px;
@@ -1103,16 +1109,305 @@ def ruhe_knopf():
             "<button id='nz' aria-label='Uhrzeit der Nachtruhe ändern'>▾</button></div>")
 
 
+# --- Dunkel und Hell: gleiche Seiten, nur andere Farbwerte ---
+FARBEN = {  # Farbe im dunklen Design: (Name, dunkel, hell)
+    "#0e1117": ("bg", "#0e1117", "#f3f4f8"), "#171b25": ("ka", "#171b25", "#ffffff"),
+    "#1f2533": ("fe", "#1f2533", "#eef0f6"), "#2a3040": ("li", "#2a3040", "#d9dde8"),
+    "#39425a": ("l2", "#39425a", "#c3c9d8"), "#eef": ("tx", "#eeeeff", "#161a24"),
+    "#fff": ("wt", "#ffffff", "#161a24"), "#c9d0e0": ("t2", "#c9d0e0", "#3c4458"),
+    "#a2abc0": ("t3", "#a2abc0", "#5d667c"), "#8b93a7": ("t4", "#8b93a7", "#5d667c"),
+    "#6d768b": ("t5", "#6d768b", "#7b8499"), "#566": ("t6", "#555566", "#9aa1b2"),
+    "#ffcb05": ("gt", "#ffcb05", "#7a5600"), "#7fd6a8": ("gr", "#7fd6a8", "#13713f"),
+    "#3fa676": ("g2", "#3fa676", "#3fa676"), "#ff8a80": ("ro", "#ff8a80", "#c0271c"),
+    "#9ecbff": ("bl", "#9ecbff", "#1b57ad"), "#ffb74d": ("am", "#ffb74d", "#8a4b00"),
+    "rgba(14,17,23,.8)": ("hz", "rgba(14,17,23,.8)", "rgba(255,255,255,.9)"),
+}
+FARBWERTE = (
+    ":root{" + "".join(f"--d{n}:{d};" for n, d, _ in FARBEN.values()) + "--dku:#ffcb05}"
+    ":root.hell{" + "".join(f"--d{n}:{h};" for n, _, h in FARBEN.values()) + "--dku:#b98500}"
+)
+# Regeln mit eigener farbiger Fläche bleiben in beiden Designs gleich
+FESTE = (".a{", ".cm a{", ".neu{", ".alarm{", ".un b{", "#c{")
+
+
+def farbig(css):
+    def regel(m):
+        kopf, inhalt = m[1], m[2]
+        if (kopf.strip() + "{").endswith(FESTE):
+            return m[0]
+        teile = []
+        for teil in inhalt.split(";"):
+            flaeche = teil.strip().startswith("background")
+            for farbe, (name, _, _) in FARBEN.items():
+                if flaeche and farbe in ("#ffcb05", "#fff"):
+                    continue  # gelbe und weiße Flächen bleiben
+                teil = re.sub(re.escape(farbe) + r"(?![0-9a-zA-Z])", f"var(--d{name})", teil)
+            teile.append(teil)
+        return kopf + "{" + ";".join(teile) + "}"
+    css = css.replace(":root{color-scheme:dark}", ":root{color-scheme:dark}:root.hell{color-scheme:light}")
+    return re.sub(r"([^{}]+)\{([^{}]*)\}", regel, css)
+
+
+MENUE_CSS = FARBWERTE + """
+.kopf{display:flex;gap:8px;margin-bottom:16px}
+.kopf .tabs{display:flex;flex:1;min-width:0;gap:2px;margin:0;padding:4px}
+.kopf .tabs a{flex:1 1 auto;padding:0 6px;font-size:14px}
+#mn{flex:none;display:grid;place-items:center;width:50px;margin:0;padding:0;
+border:1px solid var(--dli);border-radius:16px;background:var(--dka);color:var(--dgt)}
+.un .plus{color:#7fd6a8!important}
+.un .minus{color:#ff8a80!important}
+#mo{position:fixed;inset:0;z-index:18;background:rgba(0,0,0,.6)}
+#ms{position:fixed;left:0;right:0;bottom:0;z-index:19;box-sizing:border-box;max-width:520px;
+max-height:92vh;overflow-y:auto;margin:0 auto;padding:20px 16px calc(18px + env(safe-area-inset-bottom));
+border-top:1px solid var(--dli);border-radius:20px 20px 0 0;background:var(--dka);color:var(--dtx);
+font-family:-apple-system,system-ui,sans-serif;text-align:left}
+#ms h2{margin:0 0 18px;font-size:24px;color:var(--dtx)}
+#ms h3{margin:0 0 8px;font-size:16px;font-weight:600;color:var(--dt2)}
+#ms p{margin:8px 0 16px;font-size:14px;line-height:1.4;color:var(--dt3)}
+#ms button{margin:0;font-family:inherit;cursor:pointer}
+#ma{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;margin-bottom:24px;
+border-radius:14px;background:var(--dfe)}
+#ma button{display:flex;align-items:center;justify-content:center;gap:7px;min-height:46px;padding:0;
+border:0;border-radius:11px;background:none;color:var(--dt2);font-size:15px;font-weight:600}
+#ma button[aria-pressed=true]{background:#ffcb05;color:#111;font-weight:800}
+#mr{border:1px solid var(--dli);border-radius:14px;background:var(--dbg)}
+#mr div{display:flex;align-items:center;gap:12px;min-height:54px;padding-left:14px;
+border-top:1px solid var(--dli);border-radius:14px;font-size:17px;font-weight:600;color:var(--dtx);
+-webkit-user-select:none;user-select:none}
+#mr div:first-child{border-top-color:transparent}
+#mr b{width:20px;font-size:14px;color:var(--dt3)}
+#mr span{flex:1}
+#mr button{display:grid;place-items:center;width:58px;height:54px;padding:0;border:0;background:none;
+color:var(--dt2);touch-action:none}
+#mr .zieht{position:relative;z-index:1;background:var(--dfe);outline:1px solid #ffcb05;
+box-shadow:0 8px 20px rgba(0,0,0,.35)}
+#mf{display:block;width:100%;min-height:52px;border:0;border-radius:12px;background:#ffcb05;
+color:#111;font-size:18px;font-weight:800}
+#mc{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;padding:0 14px;margin-bottom:24px!important;
+border:1px solid var(--dli);border-radius:14px;background:var(--dbg);color:var(--dtx);font-size:17px;
+font-weight:600;text-align:left}
+#mc span{flex:1}
+#mc small,.ch small{display:block;margin-top:2px;color:var(--dt3);font-size:13px;font-weight:400;line-height:1.35}
+.pk{flex:none;width:12px;height:12px;border-radius:50%;background:var(--dt3)}
+.pk.gut{background:#2eb872}
+.pk.gelb{background:#f0a400}
+.pk.rot{background:#e5483d}
+#mn{position:relative}
+#mn .pk{position:absolute;top:-3px;right:-3px;width:14px;height:14px;border:2px solid var(--dbg)}
+#mg{margin:0 0 16px;padding:14px 16px;border-radius:14px;background:var(--dfe);font-size:18px;font-weight:700}
+#ml{border:1px solid var(--dli);border-radius:14px;background:var(--dbg);margin-bottom:16px}
+.ch{display:flex;align-items:center;gap:12px;padding:12px 14px;border-top:1px solid var(--dli);font-size:16px;
+font-weight:600;color:var(--dtx)}
+.ch:first-child{border-top:0}
+.ch div{flex:1;min-width:0}
+.ch a{flex:none;display:flex;align-items:center;min-height:44px;padding:0 12px;border:1px solid var(--dgt);
+border-radius:10px;color:var(--dgt);font-size:14px;font-weight:700;text-decoration:none}
+#ms #mz{width:100%;min-height:52px;border:1px solid var(--dli);border-radius:12px;background:var(--dfe);
+color:var(--dtx);font-size:17px;font-weight:600}
+#mo[hidden],#ms[hidden],#ms [hidden]{display:none}
+"""
+WECKER_BIS = "2027-12-28"  # Ablauf des Schlüssels melder-wecker
+# läuft ganz am Anfang, damit nichts erst dunkel und dann hell aufblitzt
+AUSSEHEN_JS = """(()=>{
+const uhr=matchMedia('(prefers-color-scheme: light)');
+window.aussehen=neu=>{
+  let a='dunkel';
+  try{if(neu) localStorage.setItem('aussehen',neu);a=localStorage.getItem('aussehen')||a;}catch(e){a=neu||a;}
+  const hell=a=='hell'||a=='auto'&&uhr.matches;
+  document.documentElement.classList.toggle('hell',hell&&!window.festesDesign);
+  let m=document.querySelector('meta[name=theme-color]');
+  if(!m){m=document.createElement('meta');m.name='theme-color';document.head.append(m);}
+  m.content=hell&&!window.festesDesign?'#f3f4f8':window.festesDesign||'#0e1117';
+  return a;
+};
+aussehen();
+uhr.addEventListener('change',()=>aussehen());
+addEventListener('storage',()=>aussehen());
+})()"""
+REIHE_JS = """(()=>{try{
+const t=document.querySelector('.kopf .tabs'), f=JSON.parse(localStorage.getItem('reiter')||'[]');
+const o=a=>{const i=f.indexOf(a.dataset.n);return i<0?99:i;};
+[...t.children].sort((a,b)=>o(a)-o(b)).forEach(a=>t.append(a));
+}catch(e){}})()"""
+
+
+def zeichen(pfad, groesse=22):
+    return (f"<svg viewBox='0 0 24 24' width='{groesse}' height='{groesse}' fill='none' "
+            "stroke='currentColor' stroke-width='2.4' stroke-linecap='round' "
+            f"stroke-linejoin='round' aria-hidden='true'><path d='{pfad}'/></svg>")
+
+
+MENUE = (
+    "<div id='mo' hidden></div><div id='ms' role='dialog' aria-labelledby='mt' hidden>"
+    "<div id='m1'><h2 id='mt'>Einstellungen</h2><h3>Aussehen</h3><div id='ma'>"
+    "<button type='button' data-a='dunkel'>"
+    + zeichen("M20 14.5A8.2 8.2 0 0 1 9.5 4a8.2 8.2 0 1 0 10.5 10.5z", 18) + "Dunkel</button>"
+    "<button type='button' data-a='hell'>"
+    + zeichen("M8 12a4 4 0 1 0 8 0a4 4 0 1 0-8 0M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 "
+              "1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4", 18) + "Hell</button>"
+    "<button type='button' data-a='auto'>Automatisch</button></div>"
+    "<button type='button' id='mc'><i class='pk'></i><span>Läuft alles?<small></small></span>"
+    + zeichen("M9 5l7 7l-7 7", 18) + "</button>"
+    "<h3>Reihenfolge der Reiter</h3><div id='mr'></div>"
+    "<p>Am Griff rechts festhalten und nach oben oder unten ziehen.</p>"
+    "<button type='button' id='mf'>Fertig</button></div>"
+    "<div id='m2' hidden><h2>Läuft alles?</h2><div id='mg' role='status'></div><div id='ml'></div>"
+    "<button type='button' id='mz'>Zurück</button></div></div><script>" + """(()=>{
+const $=id=>document.getElementById(id), GRIFF="GRIFFSYMBOL";
+const reihe=()=>[...document.querySelectorAll('.kopf .tabs a')];
+const nummern=()=>[...$('mr').children].forEach((z,i)=>{z.firstChild.textContent=i+1;});
+const farbe=()=>{const a=aussehen();document.querySelectorAll('#ma button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.a==a));};
+function merken(){
+  const f=[...$('mr').children].map(z=>z.dataset.n), t=document.querySelector('.kopf .tabs');
+  f.forEach(n=>t.append(reihe().find(a=>a.dataset.n==n)));
+  try{localStorage.setItem('reiter',JSON.stringify(f));}catch(e){}
+  nummern();
+}
+function ziehen(z,g){
+  let start=0, ab=0;
+  const weiter=e=>{
+    ab=e.clientY-start;
+    const v=z.previousElementSibling, n=z.nextElementSibling;
+    if(v&&ab<-v.offsetHeight/2){start-=v.offsetHeight;v.before(z);ab=e.clientY-start;nummern();}
+    else if(n&&ab>n.offsetHeight/2){start+=n.offsetHeight;n.after(z);ab=e.clientY-start;nummern();}
+    z.style.transform='translateY('+ab+'px)';
+  };
+  const ende=()=>{
+    removeEventListener('pointermove',weiter);
+    ['pointerup','pointercancel'].forEach(x=>removeEventListener(x,ende));
+    z.classList.remove('zieht');z.style.transform='';merken();
+  };
+  g.onpointerdown=e=>{
+    e.preventDefault();start=e.clientY;z.classList.add('zieht');
+    addEventListener('pointermove',weiter);
+    ['pointerup','pointercancel'].forEach(x=>addEventListener(x,ende));
+  };
+  g.onkeydown=e=>{
+    const v=z.previousElementSibling, n=z.nextElementSibling;
+    if(e.key=='ArrowUp'&&v) v.before(z); else if(e.key=='ArrowDown'&&n) n.after(z); else return;
+    e.preventDefault();merken();g.focus();
+  };
+}
+$('mn').onclick=()=>{
+  $('mr').replaceChildren(...reihe().map(a=>{
+    const z=document.createElement('div'), s=document.createElement('span'), g=document.createElement('button');
+    z.dataset.n=a.dataset.n;s.textContent=a.textContent;g.type='button';g.innerHTML=GRIFF;
+    g.setAttribute('aria-label',a.textContent+' verschieben');
+    z.append(document.createElement('b'),s,g);ziehen(z,g);
+    return z;
+  }));
+  nummern();farbe();
+  $('m1').hidden=false;$('m2').hidden=true;pruefeAlles();
+  $('mo').hidden=$('ms').hidden=false;document.body.style.overflow='hidden';
+};
+$('mo').onclick=$('mf').onclick=()=>{$('mo').hidden=$('ms').hidden=true;document.body.style.overflow='';};
+document.querySelectorAll('#ma button').forEach(b=>b.onclick=()=>{aussehen(b.dataset.a);farbe();});
+
+// Läuft alles? Fragt GitHub nach den letzten Läufen und den Schlüsseln
+const API='https://api.github.com/repos/MertkanBln/', LAEUFE='https://github.com/MertkanBln/ebay-melder/actions/workflows/';
+const TOKEN='https://github.com/settings/personal-access-tokens', RANG={gut:0,grau:0,gelb:1,rot:2};
+const hole=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+const vor=ms=>{const m=Math.max(0,Math.round(ms/60000));return m<1?'gerade eben':m<60?'vor '+m+(m==1?' Minute':' Minuten'):m<2880?'vor '+Math.round(m/60)+(Math.round(m/60)==1?' Stunde':' Stunden'):'vor '+Math.round(m/1440)+' Tagen';};
+const datum=d=>d.toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'});
+const frage=(url,key)=>fetch(url,{cache:'no-store',headers:{Accept:'application/vnd.github+json',...(key?{Authorization:'Bearer '+key}:{})}});
+const bis=(d,name)=>{
+  const t=Math.floor((d-Date.now())/864e5);
+  return t<0?['rot','Seit '+datum(d)+' abgelaufen',TOKEN,'Erneuern']:t<30?['gelb','Läuft in '+t+(t==1?' Tag':' Tagen')+' ab ('+datum(d)+')',TOKEN,'Erneuern']:['gut','Gültig bis '+datum(d)];
+};
+async function schluessel(ablage,ordner,fehlt){
+  const k=hole(ablage);
+  if(!k) return ['grau',fehlt];
+  const a=await frage(API+ordner,k);
+  if(a.status==401) return ['rot','Ungültig oder abgelaufen',TOKEN,'Erneuern'];
+  if(a.status==403||a.status==404) return ['rot','Kein Zugriff auf '+ordner,TOKEN,'Ansehen'];
+  if(!a.ok) throw 0;
+  if(ordner=='meine-sammlung'&&(await a.json()).private!==true) return ['rot','Der Ordner ist öffentlich! Bitte auf Private stellen.','https://github.com/MertkanBln/meine-sammlung/settings','Ändern'];
+  const d=new Date((a.headers.get('github-authentication-token-expiration')||'').replace(' UTC','Z').replace(/^(\\S+) (\\S+)/,'$1T$2').replace(/ ([+-]\\d\\d):?(\\d\\d)$/,'$1:$2'));
+  return isNaN(d)?['gut','Funktioniert']:bis(d);
+}
+const PRUEFUNGEN=[
+  ['Push-Suche',async()=>{
+    const a=await frage(API+'ebay-melder/actions/workflows/melder.yml/runs?per_page=10',hole('appkey'));
+    if(!a.ok) throw 0;
+    const l=(await a.json()).workflow_runs, ok=l.find(x=>x.conclusion=='success'), fertig=l.find(x=>x.status=='completed');
+    if(!ok) return ['rot','Die letzten Läufe sind fehlgeschlagen',LAEUFE+'melder.yml','Ansehen'];
+    const t=Date.now()-Date.parse(ok.updated_at);
+    return t>108e5?['rot','Zuletzt erfolgreich '+vor(t),LAEUFE+'melder.yml','Ansehen']
+      :t>24e5||fertig!=ok?['gelb','Zuletzt erfolgreich '+vor(t),LAEUFE+'melder.yml','Ansehen']:['gut','Zuletzt '+vor(t)];
+  }],
+  ['Webseite',async()=>{
+    const t=Date.now()-(await version()).v*1000, x='Aktualisiert '+vor(t);
+    return t>432e5?['rot',x,LAEUFE+'uebersicht.yml','Ansehen']:t>108e5?['gelb',x,LAEUFE+'uebersicht.yml','Ansehen']:['gut',x];
+  }],
+  ['Cardmarket-Preise',async()=>{
+    const p=(await version()).p;
+    if(!p) return ['gelb','Noch keine Preise geladen',LAEUFE+'uebersicht.yml','Ansehen'];
+    const d=new Date(p+'T12:00:00'), t=(Date.now()-d)/864e5;
+    return [t>3?'gelb':'gut','Vom '+datum(d)];
+  }],
+  ['Sammlung sichern',()=>schluessel('sammlungkey','meine-sammlung','Auf diesem Gerät nicht eingerichtet')],
+  ['Schlüssel melder-app',()=>schluessel('appkey','ebay-melder','Auf diesem Gerät nicht eingesetzt')],
+  ['Schlüssel melder-wecker',async()=>bis(new Date('WECKER_BIS'))]
+];
+let v=null, laeuft=false;
+const version=()=>v||(v=fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(a=>{if(!a.ok) throw 0;return a.json();}));
+function punkt(stufe){
+  let p=$('mn').querySelector('.pk');
+  if(stufe=='gut'){if(p) p.remove();return;}
+  if(!p){p=document.createElement('i');$('mn').append(p);}
+  p.className='pk '+stufe;
+}
+async function pruefeAlles(){
+  if(laeuft) return;
+  laeuft=true;v=null;
+  const klein=$('mc').querySelector('small');
+  klein.textContent='Wird geprüft …';
+  const l=await Promise.all(PRUEFUNGEN.map(async([name,f])=>{
+    try{return [name,...await f()];}catch(e){return [name,'grau','Gerade nicht prüfbar'];}
+  }));
+  const max=Math.max(...l.map(x=>RANG[x[1]])), n=l.filter(x=>RANG[x[1]]).length, unklar=l.filter(x=>x[2]=='Gerade nicht prüfbar').length;
+  const stufe=max==2?'rot':max==1?'gelb':unklar>2?'grau':'gut';
+  const text=stufe=='gut'?'Alles läuft':stufe=='grau'?'Gerade keine Verbindung':n==1?'1 Punkt braucht dich':n+' Punkte brauchen dich';
+  klein.textContent=text;
+  $('mc').querySelector('.pk').className='pk '+stufe;
+  $('mg').textContent=(stufe=='gut'?'✅ ':stufe=='rot'?'🚨 ':stufe=='gelb'?'⚠️ ':'')+text;
+  $('ml').replaceChildren(...l.map(([name,st,info,link,wort])=>{
+    const z=document.createElement('div'), p=document.createElement('i'), d=document.createElement('div'), s=document.createElement('small');
+    z.className='ch';p.className='pk '+st;d.textContent=name;s.textContent=info;d.append(s);z.append(p,d);
+    if(link){const a=document.createElement('a');a.href=link;a.target='_blank';a.rel='noopener';a.textContent=wort;z.append(a);}
+    return z;
+  }));
+  if(stufe!='grau'){
+    punkt(stufe);
+    try{localStorage.setItem('check',JSON.stringify({stufe,zeit:Date.now()}));}catch(e){}
+  }
+  laeuft=false;
+}
+$('mc').onclick=()=>{$('m1').hidden=true;$('m2').hidden=false;$('ms').scrollTop=0;};
+$('mz').onclick=()=>{$('m2').hidden=true;$('m1').hidden=false;};
+// höchstens einmal pro Stunde still im Hintergrund prüfen
+try{
+  const c=JSON.parse(hole('check')||'null');
+  if(c) punkt(c.stufe);
+  if(!c||Date.now()-c.zeit>36e5) setTimeout(pruefeAlles,2500);
+}catch(e){}
+})()""".replace("WECKER_BIS", WECKER_BIS).replace("GRIFFSYMBOL", zeichen("M5 9h14M5 15h14")) + "</script>"
+)
+KOPFZEILEN += f"<style>{MENUE_CSS}</style>"
+# Amazon behält sein eigenes buntes Design
+KOPF_FEST = "<script>window.festesDesign='#0c0c14'</script>"
+AUSSEHEN = f"<script>{AUSSEHEN_JS}</script>"
+
+
 def reiter(aktiv):
-    if len(REITER) < 2:
-        return ""
     links = "".join(
-        f"<a href='{ziel}?v={BAU}'" + (" style='font-size:14px'" if len(REITER) > 3 else "") + (" class='an' aria-current='page'" if ziel == aktiv
-                               else "") + f">{text}</a>"
+        f"<a href='{ziel}?v={BAU}' data-n='{text}'"
+        + (" class='an' aria-current='page'" if ziel == aktiv else "") + f">{text}</a>"
         for ziel, text, _ in REITER
     )
-    return (f"<div class='tabs' style='grid-template-columns:repeat({len(REITER)},"
-            f"1fr)'>{links}</div>")
+    return (f"<div class='kopf'><button id='mn' type='button' aria-label='Einstellungen'>"
+            f"{zeichen('M4 7h16M4 12h16M4 17h16')}</button><div class='tabs'>{links}</div></div>"
+            f"<script>{REIHE_JS}</script>")
 
 
 def push_status():
@@ -1167,7 +1462,7 @@ seite = [
     "<!doctype html><html lang='de'><meta charset='utf-8'>",
     "<meta name='robots' content='noindex'>",
     "<meta name='viewport' content='width=device-width, initial-scale=1'>",
-    f"<title>{NAME}</title>{KOPFZEILEN}<style>{CSS}</style>",
+    f"<title>{NAME}</title><style>{farbig(CSS)}</style>{KOPFZEILEN}{AUSSEHEN}",
     reiter("./"),
     ("<div class='marke'><img src='symbol.png' alt=''><div>" if SYMBOL else "<div><div>")
     + f"<h1>{NAME}</h1>",
@@ -1279,7 +1574,7 @@ seite.append(
     "<button id='zs'>Speichern und einschalten</button>"
     "<button id='zx'>Abbrechen</button></div></div>"
 )
-seite.append(f"<script>{JS}</script>")
+seite.append(f"<script>{JS}</script>{MENUE}")
 
 os.makedirs("_site", exist_ok=True)
 if SYMBOL:
@@ -1290,13 +1585,22 @@ for ziel, _, datei in REITER:
             inhalt = f.read()
         inhalt = re.sub(r'<div class="tabs">.*?</div>', lambda _: reiter(ziel),
                         inhalt, count=1, flags=re.DOTALL)
-        inhalt = inhalt.replace("</head>", KOPFZEILEN + "</head>", 1)
+        fest = datei == "amazon.html"
+        if not fest:
+            inhalt = re.sub(r"<style>(.*?)</style>", lambda m: f"<style>{farbig(m[1])}</style>",
+                            inhalt, count=1, flags=re.DOTALL)
+            for farbe, (name, _, _) in FARBEN.items():  # Linien der Kurve
+                ziel_farbe = "ku" if name == "gt" else name
+                inhalt = inhalt.replace(f'stroke="{farbe}"', f'style="stroke:var(--d{ziel_farbe})"')
+        inhalt = inhalt.replace("</head>", KOPFZEILEN + (KOPF_FEST if fest else "") + AUSSEHEN
+                                + "</head>", 1)
+        inhalt = inhalt.replace("</body>", MENUE + "</body>", 1)
         with open("_site/" + datei, "w", encoding="utf-8") as f:
             f.write(inhalt)
 with open("_site/index.html", "w", encoding="utf-8") as f:
     f.write("\n".join(seite))
 with open("_site/version.json", "w", encoding="utf-8") as f:
-    json.dump({"v": BAU}, f)
+    json.dump({"v": BAU, "p": (preise or {}).get("stand", "")}, f)
 with open("_site/stand.json", "w", encoding="utf-8") as f:
     json.dump(stand, f)
 
