@@ -133,11 +133,28 @@ border:1px solid #2a3040;border-radius:14px}
 .w:empty{display:none}
 .w button{width:100%;min-height:44px;margin-top:8px;border-radius:10px;
 white-space:normal;padding:6px}
-.w .er{border-color:#ffcb05;background:none;color:#ffcb05;font-weight:700}
+.w .er{border-color:#ffcb05;background:none;color:#ffcb05;font-weight:700;
+font-size:16px}
 .w .er.an{background:#ffcb05;color:#111}
 .w .er:disabled{border-color:#2a3040;color:#8b93a7;font-weight:400}
-.w .zeit{display:flex;align-items:center;justify-content:center;
-min-height:44px;margin-top:8px;border:1px solid #2a3040;border-radius:10px;font-size:14px}
+#bd{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:8}
+#bb{position:fixed;left:0;right:0;bottom:0;z-index:9;background:#171b25;
+border-top:1px solid #2a3040;border-radius:20px 20px 0 0;max-width:520px;
+margin:0 auto;max-height:85vh;overflow-y:auto;
+padding:20px 16px calc(16px + env(safe-area-inset-bottom))}
+#bb h3{margin:0;font-size:24px}
+#bb p{color:#c9d0e0;font-size:16px;line-height:1.45;margin:8px 0 14px}
+#bb #bn{color:#fff;font-size:18px;font-weight:600;line-height:1.35}
+#bb a,#bb button,#bb select{display:flex;align-items:center;
+justify-content:center;width:100%;box-sizing:border-box;min-height:54px;
+margin:8px 0 0;border:1px solid #2a3040;border-radius:12px;background:#1f2533;
+color:#fff;font-size:19px;font-weight:600;font-family:inherit;
+text-decoration:none}
+#bb select{text-align:center;text-align-last:center}
+#bb a.da{border-color:#ffcb05;color:#ffcb05}
+#bb #bl{background:#ffcb05;color:#111;font-weight:700}
+#bb #bo{color:#ff8a80}
+#bb #bx{background:none;border:0;color:#c9d0e0}
 .w p{font-size:12px;line-height:1.4;color:#8b93a7;margin:8px 0 0}
 .k img{width:100%;aspect-ratio:1;object-fit:contain;background:#fff}
 .k div{padding:10px}
@@ -199,36 +216,74 @@ s.onchange=sortieren;
 sortieren();
 
 // Auktions-Erinnerung über den Kalender des Handys
-let gewaehlt={};
+const $=id=>document.getElementById(id);
+let gewaehlt={}, offen=null;
 try{gewaehlt=JSON.parse(localStorage.getItem('kalender')||'{}')}catch(e){}
-function neu(typ,text,klasse){
-  const x=document.createElement(typ);
-  x.textContent=text;
-  if(klasse) x.className=klasse;
-  return x;
+function sichern(){
+  try{localStorage.setItem('kalender',JSON.stringify(gewaehlt))}catch(e){}
+}
+function dauer(m,kurz){
+  if(m<=60) return m+(kurz?' Min':' Minuten');
+  if(m<1440) return String(m/60).replace('.',',')+(kurz?' Std':' Stunden');
+  return m/1440+(m==1440?' Tag':' Tage');
 }
 function knopf(w){
-  const k=w.closest('.k'), ende=Date.parse(k.dataset.e);
-  const da=gewaehlt[k.dataset.id];
-  const b=neu('button','⏰ Erinnern','er');
-  if(da){b.textContent='✓ '+da+' Min gewählt';b.classList.add('an');}
-  if(ende<Date.now()+60000){b.textContent='Beendet';b.disabled=true;}
-  b.onclick=()=>{ if(w.children.length>1) knopf(w); else menue(w,k,ende); };
+  const k=w.closest('.k'), da=gewaehlt[k.dataset.id];
+  const b=document.createElement('button');
+  b.className='er'+(da?' an':'');
+  b.textContent=da?'✓ '+dauer(da,1)+' vorher':'⏰ Erinnern';
+  const rest=Date.parse(k.dataset.e)-Date.now();
+  if(rest<340000){b.textContent=rest<0?'Beendet':'Endet gleich';b.disabled=true;}
+  b.onclick=()=>auf(w);
   w.replaceChildren(b);
 }
-function menue(w,k,ende){
-  [10,30,60].filter(m=>ende-m*60000>Date.now()+30000).forEach(m=>{
-    const l=neu('a',m+' Min vorher','zeit');
-    l.href='kalender/'+k.dataset.id+'-'+m+'.ics';
-    l.onclick=()=>{
-      gewaehlt[k.dataset.id]=m;
-      try{localStorage.setItem('kalender',JSON.stringify(gewaehlt))}catch(e){}
-      setTimeout(()=>knopf(w),500);
-    };
-    w.append(l);
-  });
-  w.append(neu('p',w.children.length>1?'Öffnet deinen Kalender. Dort auf Hinzufügen tippen.':'Endet in wenigen Minuten.'));
+function setze(l,m){
+  l.href='kalender/'+offen.closest('.k').dataset.id+'-'+m+'.ics';
+  l.onclick=()=>{
+    const w=offen;
+    gewaehlt[w.closest('.k').dataset.id]=m;
+    sichern();
+    setTimeout(()=>{knopf(w);zu();},600);
+  };
 }
+function auf(w){
+  offen=w;
+  const k=w.closest('.k'), da=gewaehlt[k.dataset.id];
+  const geht=m=>Date.parse(k.dataset.e)-m*60000>Date.now()+30000;
+  $('bn').textContent=k.querySelector('.t').textContent;
+  document.querySelectorAll('#bz a').forEach(l=>{
+    const m=+l.dataset.m;
+    l.hidden=!geht(m);
+    l.classList.toggle('da',m==da);
+    setze(l,m);
+  });
+  $('bs').value='';
+  [...$('bs').options].forEach(o=>{ if(o.value) o.disabled=!geht(+o.value); });
+  $('bl').hidden=true;
+  $('bh').hidden=!da;
+  $('bo').hidden=!da;
+  $('b1').hidden=false;
+  $('b2').hidden=true;
+  $('bd').hidden=$('bb').hidden=false;
+  document.body.style.overflow='hidden';
+}
+function zu(){
+  $('bd').hidden=$('bb').hidden=true;
+  document.body.style.overflow='';
+}
+$('bs').onchange=()=>{
+  const m=+$('bs').value;
+  $('bl').hidden=!m;
+  if(m){ $('bl').textContent=dauer(m)+' vorher erinnern'; setze($('bl'),m); }
+};
+$('bo').onclick=()=>{
+  delete gewaehlt[offen.closest('.k').dataset.id];
+  sichern();
+  knopf(offen);
+  $('b1').hidden=true;
+  $('b2').hidden=false;
+};
+$('bd').onclick=$('bx').onclick=$('by').onclick=zu;
 document.querySelectorAll('.w').forEach(knopf);
 """
 
@@ -319,6 +374,35 @@ for i, (name, angebote) in enumerate(gruppen.items()):
     seite.append("<div class='gitter'>")
     seite += [karte(a) for a in angebote.values()]
     seite.append("</div></section>")
+ZEITEN = [
+    (5, "5 Minuten"), (10, "10 Minuten"), (15, "15 Minuten"),
+    (30, "30 Minuten"), (45, "45 Minuten"), (60, "60 Minuten"),
+    (90, "1,5 Stunden"), (120, "2 Stunden"), (180, "3 Stunden"),
+    (360, "6 Stunden"), (720, "12 Stunden"), (1440, "1 Tag"),
+    (2880, "2 Tage"),
+]
+SCHNELL = (10, 30, 60)
+seite.append(
+    "<div id='bd' hidden></div><div id='bb' role='dialog' hidden><div id='b1'>"
+    "<h3>Wann erinnern?</h3><p id='bn'></p><div id='bz'>"
+)
+seite += [f"<a data-m='{m}'>{t} vorher</a>" for m, t in ZEITEN if m in SCHNELL]
+seite.append("</div><select id='bs'><option value=''>Andere Zeit …</option>")
+seite += [
+    f"<option value='{m}'>{t} vorher</option>"
+    for m, t in ZEITEN if m not in SCHNELL
+]
+seite.append(
+    "</select><a id='bl' hidden></a>"
+    "<p id='bh'>Neue Zeit gewählt? Dann den alten Termin im Kalender löschen, "
+    "sonst klingelt es zweimal.</p>"
+    "<button id='bo'>Erinnerung ausschalten</button>"
+    "<button id='bx'>Abbrechen</button></div>"
+    "<div id='b2' hidden><h3>Noch ein Schritt</h3>"
+    "<p>Öffne deinen Kalender, tippe auf den Termin „Auktion endet“ und dann auf "
+    "„Ereignis löschen“. Erst danach klingelt es nicht mehr.</p>"
+    "<button id='by'>Verstanden</button></div></div>"
+)
 seite.append(f"<script>{JS}</script>")
 
 os.makedirs("_site", exist_ok=True)
@@ -354,7 +438,7 @@ for angebote in gruppen.values():
         ende = ende.astimezone(timezone.utc)
         n = nummer(a["itemId"])
         titel = kalender_text(a["title"])
-        for minuten in (10, 30, 60):
+        for minuten, _ in ZEITEN:
             zeilen = [
                 "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//ebay-melder//DE",
                 "METHOD:PUBLISH", "BEGIN:VEVENT",
