@@ -1,4 +1,4 @@
-import ast, base64, html, json, os, re, time
+import ast, base64, html, json, os, re, shutil, time
 import urllib.error, urllib.parse, urllib.request
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
@@ -116,6 +116,12 @@ CSS = """
 :root{color-scheme:dark}
 body{margin:0;padding:16px;background:#0e1117;color:#eef;
 font-family:-apple-system,sans-serif}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;
+margin-bottom:16px;border-radius:16px;background:#171b25}
+.tabs a{display:flex;align-items:center;justify-content:center;min-height:46px;
+border-radius:12px;color:#c9d0e0;font-size:17px;font-weight:600;
+text-decoration:none}
+.tabs a.an{background:#ffcb05;color:#111;font-weight:800}
 h1{margin:0;font-size:28px}
 .stand{color:#8b93a7;margin:4px 0 14px}
 input,select{width:100%;box-sizing:border-box;padding:12px;margin-bottom:8px;
@@ -450,11 +456,18 @@ def karte(a):
 
 
 jetzt = datetime.now(ZoneInfo("Europe/Berlin")).strftime("%d.%m.%Y %H:%M")
+# Reiter nur zeigen, wenn die Amazon-Liste vorhanden ist
+AMAZON = os.path.exists("amazon.html")
+TABS = (
+    "<div class='tabs'><a class='an' href='./' aria-current='page'>eBay</a>"
+    "<a href='amazon.html'>Amazon</a></div>"
+) if AMAZON else ""
 seite = [
     "<!doctype html><html lang='de'><meta charset='utf-8'>",
     "<meta name='robots' content='noindex'>",
     "<meta name='viewport' content='width=device-width, initial-scale=1'>",
     f"<title>Meine Angebote</title><style>{CSS}</style>",
+    TABS,
     "<h1>⚡ Meine Angebote</h1>",
     f"<div class='stand'>Stand: {jetzt}</div>",
     "<input id='q' placeholder='Suchen…'>",
@@ -541,6 +554,8 @@ seite.append(
 seite.append(f"<script>{JS}</script>")
 
 os.makedirs("_site", exist_ok=True)
+if AMAZON:
+    shutil.copy("amazon.html", "_site/amazon.html")
 with open("_site/index.html", "w", encoding="utf-8") as f:
     f.write("\n".join(seite))
 with open("_site/stand.json", "w", encoding="utf-8") as f:
