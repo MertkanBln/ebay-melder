@@ -134,6 +134,11 @@ border:1px solid #2a3040;border-radius:14px}
 .k a{color:#eef;text-decoration:none}
 .k .w{padding:0 10px 10px;margin-top:auto}
 .w:empty{display:none}
+.k .d.so{color:#7fd6a8;margin-top:6px}
+.k .kn{padding:0 10px 10px;margin-top:auto}
+.kn a{display:flex;align-items:center;justify-content:center;min-height:44px;
+box-sizing:border-box;margin-top:8px;border:1px solid #3fa676;border-radius:10px;
+color:#7fd6a8;font-size:16px;font-weight:700}
 .w button{width:100%;min-height:44px;margin-top:8px;border-radius:10px;
 white-space:normal;padding:6px}
 .w .er{border-color:#ffcb05;background:none;color:#ffcb05;font-weight:700;
@@ -408,16 +413,18 @@ def karte(a):
     porto = versand(a)
     gesamt = wert + (porto or 0)
     if porto is None:
-        porto_text = "Versand: siehe eBay"
+        porto_text = "Versand: siehe eBay<br><b>Gesamt offen</b>"
     elif porto == 0:
-        porto_text = "Versand gratis"
+        porto_text = f"Versand gratis<br><b>{in_euro(gesamt)} gesamt</b>"
     else:
         porto_text = f"+ {in_euro(porto)} Versand<br><b>{in_euro(gesamt)} gesamt</b>"
     land = (a.get("itemLocation") or {}).get("country", "")
     zone = "de" if land == "DE" else "eu" if land in EU else "welt" if land else "x"
     ort = html.escape(LAENDER.get(land, land)) or "Standort unbekannt"
-    if zone == "welt":
-        ort += "<br><em>Zoll/Steuer möglich</em>"
+    ort += {
+        "welt": "<br><em>Zoll/Steuer möglich</em>",
+        "x": "<br>Bitte bei eBay prüfen",
+    }.get(zone, "<br>Kein Zoll")
     weg_damit = any(re.search(m, a["title"], re.IGNORECASE) for m in AUSBLENDEN)
     return "".join([
         f"<div class='k' data-t='{titel.lower()}'",
@@ -433,9 +440,11 @@ def karte(a):
         f"<span class='a {art}'>{text}</span>",
         f"<div class='d'>📍 {ort}</div>",
         zeitpunkt("Eingestellt", datum, "d"),
-        zeitpunkt("Endet", ende, "d e"),
+        zeitpunkt("Endet", ende, "d e")
+        or "<div class='d so'>Sofort-Kauf:<br>Solange verfügbar</div>",
         "</div></a>",
-        "<div class='w'></div>" if ende else "",
+        "<div class='w'></div>" if ende else
+        f"<div class='kn'><a href='{link}'>🛒 Ansehen</a></div>",
         "</div>",
     ])
 
