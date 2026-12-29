@@ -1,4 +1,4 @@
-import ast, base64, html, json, os, re, time
+import ast, base64, html, json, os, re, shutil, time
 import urllib.error, urllib.parse, urllib.request
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
@@ -159,6 +159,9 @@ border-radius:12px;color:#c9d0e0;font-size:17px;font-weight:600;
 text-decoration:none}
 .tabs a.an{background:#ffcb05;color:#111;font-weight:800}
 h1{margin:0;font-size:28px}
+.marke{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.marke img{width:58px;height:58px;border-radius:14px;flex:none;box-shadow:0 0 0 1px #39425a}
+.marke .stand{margin:2px 0 0}
 .stand{color:#8b93a7;margin:4px 0 14px;display:flex;align-items:center;
 justify-content:space-between;gap:8px}
 .stand a{color:#ffcb05;border:1px solid #ffcb05;border-radius:99px;
@@ -726,6 +729,12 @@ jetzt = datetime.now(ZoneInfo("Europe/Berlin")).strftime("%d.%m.%Y %H:%M")
 REITER = [("./", "eBay", None), ("amazon.html", "Amazon", "amazon.html"),
           ("paypal.html", "PayPal", "paypal.html"),
           ("sammlung.html", "Sammlung", "sammlung.html")]
+NAME = "DealBär"
+SYMBOL = os.path.exists("symbol.png")
+KOPFZEILEN = f"<meta name='apple-mobile-web-app-title' content='{NAME}'>"
+if SYMBOL:
+    KOPFZEILEN += ("<link rel='apple-touch-icon' href='symbol.png'>"
+                   "<link rel='icon' type='image/png' href='symbol.png'>")
 REITER = [t for t in REITER if t[2] is None or os.path.exists(t[2])]
 
 
@@ -826,10 +835,11 @@ seite = [
     "<!doctype html><html lang='de'><meta charset='utf-8'>",
     "<meta name='robots' content='noindex'>",
     "<meta name='viewport' content='width=device-width, initial-scale=1'>",
-    f"<title>Meine Angebote</title><style>{CSS}</style>",
+    f"<title>{NAME}</title>{KOPFZEILEN}<style>{CSS}</style>",
     reiter("./"),
-    "<h1>⚡ Meine Angebote</h1>",
-    f"<div class='stand'>Stand: {jetzt}</div><div class='stand kn2'>",
+    ("<div class='marke'><img src='symbol.png' alt=''><div>" if SYMBOL else "<div><div>")
+    + f"<h1>{NAME}</h1>",
+    f"<div class='stand'>Stand: {jetzt}</div></div></div><div class='stand kn2'>",
     ruhe_knopf(),
     "<a href='https://github.com/MertkanBln/ebay-melder/edit/main/produkte.txt' "
     "target='_blank' rel='noopener'>＋ Produkt</a></div>",
@@ -934,12 +944,15 @@ seite.append(
 seite.append(f"<script>{JS}</script>")
 
 os.makedirs("_site", exist_ok=True)
+if SYMBOL:
+    shutil.copy("symbol.png", "_site/symbol.png")
 for ziel, _, datei in REITER:
     if datei:
         with open(datei, encoding="utf-8") as f:
             inhalt = f.read()
         inhalt = re.sub(r'<div class="tabs">.*?</div>', lambda _: reiter(ziel),
                         inhalt, count=1, flags=re.DOTALL)
+        inhalt = inhalt.replace("</head>", KOPFZEILEN + "</head>", 1)
         with open("_site/" + datei, "w", encoding="utf-8") as f:
             f.write(inhalt)
 with open("_site/index.html", "w", encoding="utf-8") as f:
