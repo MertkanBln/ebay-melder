@@ -760,7 +760,19 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&$('bb').h
   let an=n.dataset.an=='1', zeit=n.dataset.zeit, schluessel=hol('appkey'), danach=null;
   try{ // eben umgeschaltet, aber die Seite ist noch nicht neu gebaut
     const m=JSON.parse(hol('ruhe'));
-    if(m&&m.zeit>+n.dataset.bau){an=m.an;zeit=m.uhr||zeit;}
+    if(m&&m.zeit>+n.dataset.bau){
+      an=m.an;zeit=m.uhr||zeit;
+      if(m.offen) setTimeout(async()=>{ // App wurde beim Speichern geschlossen: nachsehen
+        if(laeuft) return;
+        const ok=await bestaetigt(an,zeit);
+        if(laeuft) return;
+        if(ok) setze(an,zeit,0);
+        else{
+          echt={an:n.dataset.an=='1',zeit:n.dataset.zeit};
+          zurueck('Die Nachtruhe wurde beim letzten Mal nicht gespeichert. Bitte nochmal einstellen.');
+        }
+      },0);
+    }
   }catch(e){}
   const text=t=>{
     n.innerHTML="<svg viewBox='0 0 24 24' width='17' height='17' fill='currentColor' aria-hidden='true'><path d='M20.5 14.6A8.6 8.6 0 0 1 9.4 3.5a.6.6 0 0 0-.8-.7 9.6 9.6 0 1 0 12.6 12.6.6.6 0 0 0-.7-.8z'/></svg>";
@@ -780,8 +792,8 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&$('bb').h
     $('sk').value='';
   }
   async function bestaetigt(ziel,uhr){
-    for(let i=0;i<15;i++){
-      await new Promise(f=>setTimeout(f,4000));
+    for(let i=0;i<24;i++){
+      if(i) await new Promise(f=>setTimeout(f,2500));
       try{
         const a=await fetch(API+'contents/ruhe.txt?t='+Date.now(),{cache:'no-store',
           headers:{...kopf(),Accept:'application/vnd.github.raw+json'}});
@@ -792,30 +804,47 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&$('bb').h
     }
     return false;
   }
-  async function schalte(ziel,uhr){
+  // Der Knopf springt sofort um. GitHub speichert im Hintergrund, bei Fehlern springt er zurück.
+  let echt={an,zeit}, wunsch=null, laeuft=false;
+  const setze=(ziel,uhr,offen)=>{
+    an=ziel;zeit=uhr;zeig();
+    leg('ruhe',JSON.stringify({an,uhr,offen,zeit:Math.floor(Date.now()/1000)}));
+  };
+  function zurueck(text){
+    wunsch=null;an=echt.an;zeit=echt.zeit;zeig();
+    leg('ruhe',JSON.stringify({an,uhr:zeit,offen:0,zeit:Math.floor(Date.now()/1000)}));
+    sag(text);
+  }
+  function schalte(ziel,uhr){
     if(!schluessel){danach=()=>schalte(ziel,uhr);return frage();}
-    n.disabled=$('nz').disabled=true;
-    text('Moment …');
-    let code=0;
-    try{
-      code=(await fetch(API+'actions/workflows/ruhe.yml/dispatches',{method:'POST',
-        headers:kopf(),body:JSON.stringify({ref:'main',inputs:{stand:ziel?'an':'aus',zeit:uhr.replace('–','-')}})})).status;
-    }catch(e){}
-    if(code==204||code==200){
-      sag('Wird gespeichert, das dauert etwa eine halbe Minute …');
-      if(await bestaetigt(ziel,uhr)){
-        an=ziel;zeit=uhr;
-        leg('ruhe',JSON.stringify({an,uhr,zeit:Math.floor(Date.now()/1000)}));
-        sag('');
-      }else sag('Noch nicht bestätigt. Bitte die Seite in einer Minute neu laden.');
-    }else if(code==401){
-      schluessel=null;leg('appkey',null);danach=()=>schalte(ziel,uhr);
-      frage('Der Schlüssel stimmt nicht oder ist abgelaufen.');
-    }else if(code==403||code==404)
-      sag('Das hat GitHub abgelehnt. Beim Schlüssel fehlt das Recht „Actions: Read and write“, oder die Datei ruhe.yml fehlt noch.');
-    else sag('Hat nicht geklappt. Bitte gleich nochmal versuchen.'+(code?' ('+code+')':''));
-    n.disabled=$('nz').disabled=false;
-    zeig();
+    wunsch={ziel,uhr};setze(ziel,uhr,1);sag('');
+    if(!laeuft) speichere();
+  }
+  async function speichere(){
+    laeuft=true;
+    while(wunsch){
+      const {ziel,uhr}=wunsch;
+      wunsch=null;
+      if(ziel==echt.an&&uhr==echt.zeit){setze(ziel,uhr,0);continue;}
+      let code=0;
+      try{
+        code=(await fetch(API+'actions/workflows/ruhe.yml/dispatches',{method:'POST',keepalive:true,
+          headers:kopf(),body:JSON.stringify({ref:'main',inputs:{stand:ziel?'an':'aus',zeit:uhr.replace('–','-')}})})).status;
+      }catch(e){}
+      if(code==204||code==200){
+        if(await bestaetigt(ziel,uhr)){
+          echt={an:ziel,zeit:uhr};
+          if(!wunsch) setze(ziel,uhr,0);
+        }else zurueck('Die Nachtruhe wurde nicht bestätigt. Bitte die Seite in einer Minute neu laden und nachsehen.');
+      }else if(code==401){
+        zurueck('');
+        schluessel=null;leg('appkey',null);danach=()=>schalte(ziel,uhr);
+        frage('Der Schlüssel stimmt nicht oder ist abgelaufen.');
+      }else if(code==403||code==404)
+        zurueck('Das hat GitHub abgelehnt. Beim Schlüssel fehlt das Recht „Actions: Read and write“, oder die Datei ruhe.yml fehlt noch.');
+      else zurueck('Hat nicht geklappt. Bitte gleich nochmal versuchen.'+(code?' ('+code+')':''));
+    }
+    laeuft=false;
   }
   n.onclick=()=>schalte(!an,zeit);
   for(let h=0;h<24;h++) ['zv','zb'].forEach(i=>$(i).add(new Option(h+' Uhr',h)));
@@ -862,19 +891,17 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&$('bb').h
   const meld=t=>{$('pm').textContent=t;$('pm').hidden=!t;};
   function male(){
     const aktiv=(suchen||[]).filter(x=>x.an);
-    $('ps').disabled=arbeitet;
     $('pl').replaceChildren(...(suchen||[]).map(x=>{
       const z=document.createElement('div'), t=document.createElement('div'), s=document.createElement('small');
       const p=document.createElement('button'), w=document.createElement('button');
       z.className='pz'+(x.an?'':' zz');
-      s.textContent=x.an?'Sucht':'Pausiert';
+      s.textContent=(x.an?'Sucht':'Pausiert')+(offen(x.name)?' · wird gespeichert':'');
       t.append(x.name,s);
       p.textContent=x.an?'Pause':'Weiter';
       w.textContent='Löschen';w.className='rot';
       p.setAttribute('aria-label',x.name+': '+p.textContent);
       w.setAttribute('aria-label',x.name+' löschen');
       const einzig=x.an&&aktiv.length==1;
-      p.disabled=w.disabled=arbeitet;
       const zuletzt=()=>meld('Eine Suche muss aktiv bleiben. Füge erst eine neue hinzu.');
       p.onclick=()=>einzig?zuletzt():aendere(x.an?'pause':'weiter',x.name);
       w.onclick=()=>{
@@ -888,7 +915,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&$('bb').h
         g.className='sg';g.setAttribute('role','group');g.setAttribute('aria-label','Push für '+x.name);
         [['alle','Alle'],['deals','🔥 Nur Deals'],['aus','Kein Push']].forEach(([m,wort])=>{
           const b=document.createElement('button');
-          b.textContent=wort;b.disabled=arbeitet;b.setAttribute('aria-pressed',x.push==m);
+          b.textContent=wort;b.setAttribute('aria-pressed',x.push==m);
           b.onclick=()=>{if(x.push!=m) aendere(m,x.name);};
           g.append(b);
         });
@@ -914,40 +941,72 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&$('bb').h
     document.body.style.overflow='hidden';
     male();
   }
-  async function aendere(aktion,name){
+  // Änderungen gelten in der Liste sofort und werden der Reihe nach gespeichert
+  let auftraege=[];
+  const klingel=a=>['alle','deals','aus'].includes(a), gleich=(a,b)=>a.toLowerCase()==b.toLowerCase();
+  const offen=name=>auftraege.some(a=>gleich(a.name,name));
+  function wende(l,{aktion,name}){
+    const x=l.find(y=>gleich(y.name,name));
+    if(aktion=='weg') return l.filter(y=>y!=x);
+    if(!x) return aktion=='neu'?[...l,{name,an:1,aus:0,push:'alle'}]:l;
+    return l.map(y=>y!=x?y:klingel(aktion)?{...y,push:aktion}
+      :aktion=='pause'?{...y,an:0,aus:y.an+y.aus}:{...y,an:y.an+y.aus,aus:0});
+  }
+  function aendere(aktion,name){
     if(!schluessel){danach=()=>{oeffne();aendere(aktion,name);};return frage();}
-    arbeitet=true;male();
-    meld('Wird gespeichert, das dauert etwa eine halbe Minute …');
-    const klingel=['alle','deals','aus'].includes(aktion);
-    let code=0, ok=false;
-    try{
-      code=(await fetch(API+'actions/workflows/'+(klingel?'push':'produkt')+'.yml/dispatches',{method:'POST',
-        headers:kopf(),body:JSON.stringify({ref:'main',inputs:klingel?{modus:aktion,name}:{aktion,name}})})).status;
-    }catch(e){}
-    if(code==204||code==200){
-      for(let i=0;i<15&&!ok;i++){
-        await warte(4000);
-        try{
-          const l=await hole(), x=l.find(y=>y.name.toLowerCase()==name.toLowerCase());
-          ok=klingel?!!x&&x.push==aktion:aktion=='weg'?!x:!!x&&(aktion=='pause'?!x.an:x.an>0);
-          if(ok) suchen=l;
-        }catch(e){}
+    // Push zweimal schnell umgestellt: nur die letzte Wahl speichern
+    if(klingel(aktion)) auftraege=auftraege.filter((a,i)=>!i&&arbeitet||!klingel(a.aktion)||!gleich(a.name,name));
+    auftraege.push({aktion,name});
+    suchen=wende(suchen||[],{aktion,name});
+    if(aktion=='neu') $('pn').value='';
+    meld(aktion=='neu'||aktion=='weiter'?'„'+name+'“ wird ab jetzt gesucht. Die Angebote stehen in etwa zwei Minuten auf der Seite.'
+      :aktion=='alle'?'Dein Handy klingelt bei jedem neuen Angebot.'
+      :aktion=='deals'?'Dein Handy klingelt nur noch bei 🔥 Deals.'
+      :aktion=='aus'?'Dafür bleibt dein Handy still, die Angebote stehen weiter auf der Seite.'
+      :aktion=='pause'?'Pausiert. Dafür kommen keine Nachrichten mehr.':'Gelöscht.');
+    male();
+    if(!arbeitet) speichereSuchen();
+  }
+  async function speichereSuchen(){
+    arbeitet=true;
+    let neuBauen=false;
+    while(auftraege.length){
+      const {aktion,name}=auftraege[0];
+      let code=0, ok=false, liste=null;
+      try{
+        code=(await fetch(API+'actions/workflows/'+(klingel(aktion)?'push':'produkt')+'.yml/dispatches',{method:'POST',keepalive:true,
+          headers:kopf(),body:JSON.stringify({ref:'main',inputs:klingel(aktion)?{modus:aktion,name}:{aktion,name}})})).status;
+      }catch(e){}
+      if(code==204||code==200){
+        for(let i=0;i<24&&!ok;i++){
+          await warte(2500);
+          try{
+            liste=await hole();
+            const x=liste.find(y=>gleich(y.name,name));
+            ok=klingel(aktion)?!!x&&x.push==aktion:aktion=='weg'?!x:!!x&&(aktion=='pause'?!x.an:x.an>0);
+          }catch(e){}
+        }
       }
-      meld(!ok?'Noch nicht bestätigt. Bitte in einer Minute nochmal nachsehen.'
-        :aktion=='neu'||aktion=='weiter'?'Gespeichert! „'+name+'“ wird ab jetzt gesucht. Die Angebote stehen in etwa zwei Minuten auf der Seite.'
-        :aktion=='alle'?'Gespeichert. Dein Handy klingelt bei jedem neuen Angebot.'
-        :aktion=='deals'?'Gespeichert. Dein Handy klingelt nur noch bei 🔥 Deals.'
-        :aktion=='aus'?'Gespeichert. Dafür bleibt dein Handy still, die Angebote stehen weiter auf der Seite.'
-        :aktion=='pause'?'Pausiert. Dafür kommen keine Nachrichten mehr.':'Gelöscht.');
-      if(ok&&aktion=='neu') $('pn').value='';
-      if(ok&&!klingel) neueSeite();
-    }else if(code==401){
-      schluessel=null;leg('appkey',null);danach=()=>{oeffne();aendere(aktion,name);};
-      frage('Der Schlüssel stimmt nicht oder ist abgelaufen.');
-    }else if(code==403||code==404)
-      meld('Das hat GitHub abgelehnt. Die Datei '+(klingel?'push':'produkt')+'.yml fehlt noch, oder beim Schlüssel fehlt das Recht „Actions: Read and write“.');
-    else meld('Hat nicht geklappt. Bitte gleich nochmal versuchen.'+(code?' ('+code+')':''));
+      if(ok){
+        auftraege.shift();
+        suchen=auftraege.reduce(wende,liste);
+        neuBauen=neuBauen||!klingel(aktion);
+        male();
+        continue;
+      }
+      // Fehler: Liste zeigt wieder, was wirklich gespeichert ist
+      auftraege=[];
+      try{suchen=await hole();}catch(e){}
+      male();
+      if(code==401){
+        schluessel=null;leg('appkey',null);danach=()=>{oeffne();aendere(aktion,name);};
+        frage('Der Schlüssel stimmt nicht oder ist abgelaufen.');
+      }else meld(code==204||code==200?'„'+name+'“ wurde noch nicht bestätigt. Bitte in einer Minute nochmal nachsehen.'
+        :code==403||code==404?'Das hat GitHub abgelehnt. Die Datei '+(klingel(aktion)?'push':'produkt')+'.yml fehlt noch, oder beim Schlüssel fehlt das Recht „Actions: Read and write“.'
+        :'„'+name+'“ wurde nicht gespeichert. Bitte gleich nochmal versuchen.'+(code?' ('+code+')':''));
+    }
     arbeitet=false;male();
+    if(neuBauen) neueSeite();
   }
   $('np').onclick=async()=>{
     if(!arbeitet) meld(suchen?'':'Deine Suchen werden geladen …');
@@ -959,7 +1018,6 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&$('bb').h
   $('px').onclick=zu;
   $('pf').onsubmit=e=>{
     e.preventDefault();
-    if(arbeitet) return;
     const name=$('pn').value.replace(/[|#()"]/g,' ').trim().split(/\\s+/).join(' ');
     document.activeElement.blur();
     if(name.split(' ').length<2) return meld('Bitte mindestens zwei Wörter, sonst kommen viel zu viele Angebote.');
