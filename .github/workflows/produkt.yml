@@ -1,0 +1,72 @@
+name: Produkte
+
+on:
+  workflow_dispatch:
+    inputs:
+      aktion:
+        type: choice
+        options: [neu, pause, weiter, weg]
+        required: true
+      name:
+        type: string
+        required: true
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: produkte
+
+jobs:
+  aendern:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - env:
+          AKTION: ${{ inputs.aktion }}
+          NAME: ${{ inputs.name }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import os, re, sys
+          P = "#pause "
+          name = " ".join(re.sub(r'[|#()"\x00-\x1f]', " ", os.environ["NAME"]).split())[:80]
+          aktion = os.environ["AKTION"]
+          zeilen = open("produkte.txt", encoding="utf-8-sig").read().splitlines()
+          def art(z):
+              if z.startswith(P):
+                  return "pause", z[len(P):].split("|")[0].strip()
+              if z.strip() and not z.lstrip().startswith("#"):
+                  return "an", z.split("|")[0].strip()
+              return "", ""
+          meine = [i for i, z in enumerate(zeilen) if art(z)[1].lower() == name.lower() and name]
+          an = [i for i, z in enumerate(zeilen) if art(z)[0] == "an"]
+          if aktion == "neu" and meine:
+              aktion = "weiter"
+          if not name or (aktion != "neu" and not meine):
+              sys.exit("Produkt nicht gefunden")
+          if aktion in ("pause", "weg") and an and not set(an) - set(meine):
+              sys.exit("Eine Suche muss aktiv bleiben")
+          dazu = 1 if aktion == "neu" else len(set(meine) - set(an))
+          if aktion in ("neu", "weiter") and len(an) + dazu > 12:
+              sys.exit("Es sind schon 12 Suchen aktiv")
+          if aktion == "neu":
+              zeilen.append(name)
+          for i in meine:
+              z = zeilen[i][len(P):] if zeilen[i].startswith(P) else zeilen[i]
+              zeilen[i] = {"pause": P + z, "weiter": z, "weg": None}[aktion]
+          text = "\n".join(z for z in zeilen if z is not None) + "\n"
+          open("produkte.txt", "w", encoding="utf-8").write(text)
+          PY
+          git config user.name "melder"
+          git config user.email "melder@users.noreply.github.com"
+          git add produkte.txt
+          git diff --cached --quiet || git commit -m "Produkte geändert"
+          for i in 1 2 3 4 5; do
+            git pull --rebase && git push && break
+            sleep 3
+          done
+          gh workflow run uebersicht.yml
