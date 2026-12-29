@@ -31,13 +31,14 @@ dialog h2{margin:0;font-size:20px;line-height:1.25}dialog p{margin:3px 0 12px;fo
 .vg img,.vg svg{display:block;width:100%;height:104px;border-radius:12px;background:#fff;object-fit:contain}.vg h4{margin:10px 0 2px;font-size:14px;color:#ffd814}.vg div+div h4{color:#7fb4ff}.vg strong{font-size:23px;font-weight:800}.vg p{flex:1;margin:4px 0 12px;font-size:13px}
 .vg a{display:flex;align-items:center;justify-content:center;min-height:46px;border-radius:12px;background:#ffd814;color:#14142b;font-size:15px;font-weight:800;text-decoration:none;text-align:center}.vg div+div a{background:none;border:1px solid #7fb4ff;color:#cfe1ff}
 .erg{margin:12px 0;padding:12px;border-radius:14px;background:#123324;text-align:center;font-size:18px;font-weight:800;color:#7fd6a8}.erg.we{background:#3a1d20;color:#ff9d8f}.erg.gl{background:#0d0d15;color:var(--ink)}dialog .ti{padding:10px 12px;border-radius:12px;background:#0d0d15;overflow-wrap:anywhere}.ti b{color:var(--ink)}dialog .ac{color:#ffcb05}
-dialog button{display:block;width:100%;min-height:48px;background:none;font-size:16px;color:#b4b4c8}
+#vx{display:block;width:100%;min-height:52px;margin:4px 0 8px;border:1px solid #3b3b55;border-radius:14px;background:#28283b;font-size:16px;font-weight:700;color:var(--ink)}#vx:active,#vk:active{background:#3b3b55}
+#vk{float:right;display:grid;place-items:center;width:44px;height:44px;margin:-4px -2px 6px 10px;padding:0;border-radius:50%;background:#28283b;color:var(--ink)}#vk svg{width:18px;height:18px;pointer-events:none}.vg{clear:both}
 footer{color:var(--mute);font-size:13px;margin-top:20px}footer a{color:inherit}
 </style></head><body><main>
 <div class="tabs"><a href="./">eBay</a><a class="an" href="amazon.html" aria-current="page">Amazon</a></div>
 <header class="hero"><h1>Pokémon Einladungen</h1><p id="stat"></p><div class="track"><div id="bar"></div></div></header>
 <nav><input type="search" id="q" placeholder="Artikel suchen" aria-label="Artikel suchen"><div class="chips" id="st"></div><div class="chips" id="sets"></div></nav>
-<div id="list"></div><dialog id="dl" aria-labelledby="vn"><h2 id="vn"></h2><p id="vs"></p><div class="vg"><div><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 22l26 13v30L50 78 24 65V35z" fill="#dfe4ee" stroke="#9aa4b8" stroke-width="2"/><path d="M24 35l26 13 26-13M50 48v30" fill="none" stroke="#9aa4b8" stroke-width="2"/></svg><h4>Amazon</h4><strong id="vp"></strong><p>Per Einladung</p><a id="va" target="_blank" rel="noopener">Anfragen</a></div><div><img id="vb" alt=""><h4>Günstigstes bei eBay</h4><strong id="ve"></strong><p id="vv"></p><a id="vu" target="_blank" rel="noopener">Angebot ansehen</a></div></div><div class="erg" id="vr"></div><p class="ti"><b>Titel bei eBay:</b> <span id="vt"></span></p><p class="ac" id="vw">⚠️ Auffällig günstig. Schau dir das Angebot genau an.</p><p id="vz"></p><button id="vx">Schließen</button></dialog>
+<div id="list"></div><dialog id="dl" aria-labelledby="vn"><button id="vk" aria-label="Schließen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button><h2 id="vn"></h2><p id="vs"></p><div class="vg"><div><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 22l26 13v30L50 78 24 65V35z" fill="#dfe4ee" stroke="#9aa4b8" stroke-width="2"/><path d="M24 35l26 13 26-13M50 48v30" fill="none" stroke="#9aa4b8" stroke-width="2"/></svg><h4>Amazon</h4><strong id="vp"></strong><p>Per Einladung</p><a id="va" target="_blank" rel="noopener">Anfragen</a></div><div><img id="vb" alt=""><h4>Günstigstes bei eBay</h4><strong id="ve"></strong><p id="vv"></p><a id="vu" target="_blank" rel="noopener">Angebot ansehen</a></div></div><div class="erg" id="vr"></div><p class="ti"><b>Titel bei eBay:</b> <span id="vt"></span></p><p class="ac" id="vw">⚠️ Auffällig günstig. Schau dir das Angebot genau an.</p><p id="vz"></p><button id="vx">Schließen</button></dialog>
 <footer>Deutsche Artikel laut <a href="https://boostercheck.de/amazon-einladungen" target="_blank" rel="noopener">Boostercheck</a> (26.12.2026). Preise können abweichen. Prüfe, ob Amazon selbst verkauft. eBay: günstigster neuer Sofort-Kauf mit „Deutsch“ im Titel, Versand eingerechnet, stündlich geprüft. „Cardmarket“ öffnet dort die deutschen Angebote.</footer>
 </main><script>
 const S={D:"Delta-Herrschaft",J:"30 Jahre",N:"Dunkelnacht",W:"Wachsendes Chaos",O:"Optimale Ordnung",E:"Erhabene Helden",F:"Fatale Flammen",M:"Mega-Entwicklung",P:"Prismatische Entwicklungen",T:"Stürmische Funken",Z:"Maskerade im Zwielicht",X:"Weitere"};
@@ -132,9 +133,9 @@ function zeig(a){
   $("vr").className="erg "+k;t("vr",k=="gl"?"Beide kosten etwa gleich viel":(m>0?"Amazon":"eBay")+" ist "+E(Math.abs(m))+" günstiger");
   t("vt",x.t);$("vw").hidden=!x.w;
   t("vz","Stand "+new Date(EBZ*1000).toLocaleString("de-DE",{day:"numeric",month:"numeric",hour:"2-digit",minute:"2-digit",timeZone:"Europe/Berlin"})+" Uhr. Das Angebot kann inzwischen verkauft sein. Amazon-Preis ohne Versand.");
-  dl.showModal();dl.scrollTop=0;
+  dl.showModal();dl.scrollTop=0;document.activeElement.blur();
 }
-$("vx").onclick=()=>$("dl").close();$("dl").onclick=e=>{if(e.target==$("dl")) $("dl").close()};
+$("vx").onclick=$("vk").onclick=()=>$("dl").close();$("dl").onclick=e=>{if(e.target==$("dl")) $("dl").close()};
 function draw(){const q=$("q").value.toLowerCase().trim();
 chips("st",[["all","Alle"],["open","Offen"],["done","Angefragt"]],st);
 chips("sets",[["","Alle Sets"],...Object.entries(S)],set);
