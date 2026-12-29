@@ -14,7 +14,6 @@ from gemeinsam import AMAZON, SETS, wortform
 from vergleich import (MEHRERE, RAUS, arten_in, brauchbar, gesamt, hat, ist_deutsch,
                        lies_artikel)
 
-STUNDEN = 3  # so oft wird neu gesucht (eBay erlaubt höchstens 6 Stunden alte Angebote)
 AB = "2023-06"  # Sets, die noch als aktuell gelten
 SPRACHE = "(deutsch,german,DE)"
 # Suchwort je Set, so wie es in deutschen Titeln steht
@@ -187,7 +186,7 @@ def aus_amazon(zeilen, treffer):
     return sorted(ergebnis, key=lambda x: x["g"])
 
 
-def baue(preise, abruf, seite, suche, zeilen, treffer):
+def baue(preise, abruf, seite, suche, minuten, zeilen, treffer, zeit):
     """Schreibt guenstig.json: {zeit, l: [...]}. Fehler halten die Webseite nie auf."""
     arten = katalog.einteilen(preise["p"])
     try:
@@ -195,7 +194,7 @@ def baue(preise, abruf, seite, suche, zeilen, treffer):
         assert alt["f"] == 1
     except Exception:
         alt = {"zeit": 0, "sets": []}
-    if time.time() - alt["zeit"] > STUNDEN * 3600 - 900 and suche:
+    if time.time() - alt["zeit"] > minuten * 60 and suche:
         try:
             alt = {"zeit": int(time.time()), "sets": neu_suchen(preise, arten, suche)}
         except Exception as fehler:
@@ -207,7 +206,7 @@ def baue(preise, abruf, seite, suche, zeilen, treffer):
         b = bilder.LETZTE.get(x["nr"])
         x["o"] = bilder.kennung(b) if b and not (len(b) > 2 and b[2]) else 0
     daten = {"f": 1, "zeit": alt["zeit"], "sets": alt["sets"],
-             "extra": extra, "jetzt": int(time.time()),
+             "extra": extra, "jetzt": zeit or int(time.time()),
              "k": REIHENFOLGE}
     with open("_site/guenstig.json", "w", encoding="utf-8") as f:
         json.dump(daten, f, ensure_ascii=False, separators=(",", ":"))

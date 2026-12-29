@@ -29,6 +29,17 @@ label{display:block;margin-bottom:5px;color:#c9d0e0;font-size:15px}
 .sum{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid #2a3040;color:#c9d0e0;font-size:16px}
 .sum:last-child{padding-bottom:0}
 .sum b{color:#fff;font-variant-numeric:tabular-nums;white-space:nowrap}
+#l{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;margin:0 0 12px;padding:0 14px;border:1px solid #2a3040;border-radius:14px;background:#171b25;color:#c9d0e0;font-size:15px;text-align:left}
+#l b{flex:1;color:#fff;font-size:16px;text-align:right}
+#l i{color:#ffcb05;font-style:normal}
+dialog{width:100%;max-width:520px;margin:auto auto 0;padding:20px 16px calc(18px + env(safe-area-inset-bottom));border:0;border-top:1px solid #2a3040;border-radius:22px 22px 0 0;background:#171b25;color:#eef}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+dialog h2{margin:0 0 4px;font-size:23px}
+dialog p{margin:0 0 12px}
+dialog button{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;margin-top:8px;padding:0 14px;border:1px solid #2a3040;border-radius:14px;background:#1f2533;color:#eef;font-size:17px;font-weight:700;text-align:left}
+dialog button span{flex:1}
+dialog button small{color:#a2abc0;font-size:14px;font-weight:400}
+dialog button[aria-pressed=true]{border-color:#ffcb05;color:#ffcb05}
 p{margin:14px 2px 0;color:#a2abc0;font-size:14px;line-height:1.45}
 </style>
 </head>
@@ -36,7 +47,8 @@ p{margin:14px 2px 0;color:#a2abc0;font-size:14px;line-height:1.45}
 <main>
 <div class="tabs"><a href="./">eBay</a><a href="amazon.html">Amazon</a><a class="an" href="paypal.html">PayPal</a></div>
 <h1><svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#ffcb05"/><path d="M27.5 12.8a9.2 9.2 0 1 0 0 14.4M9.5 17.6h13M9.5 22.4h11.5" fill="none" stroke="#111" stroke-width="3.6" stroke-linecap="round"/></svg>PayPal-Rechner</h1>
-<div class="out" aria-live="polite">Diesen Betrag musst du senden
+<button id="l" type="button" aria-haspopup="dialog">Geld kommt aus<b id="ln"></b><i aria-hidden="true">▾</i></button>
+<div class="out" aria-live="polite"><span id="w"></span>
 <strong id="s">0,00 €</strong>
 <button id="c" type="button">Betrag kopieren</button>
 </div>
@@ -48,21 +60,44 @@ p{margin:14px 2px 0;color:#a2abc0;font-size:14px;line-height:1.45}
 <div class="sum"><span>Verkäufer soll erhalten</span><b id="z">0,00 €</b></div>
 <div class="sum"><span>PayPal-Gebühr dazu</span><b id="g">0,00 €</b></div>
 </div>
-<p>Für „Waren und Dienstleistungen“ (mit Käuferschutz), innerhalb Deutschlands in Euro: 2,49 % + 0,35 €. Stand Dezember 2026.</p>
+<p id="h"></p>
+<dialog id="d" aria-labelledby="dt"><h2 id="dt">Woher kommt das Geld?</h2><p>PayPal rechnet nach dem Land des Käufers. Gerechnet wird immer in Euro.</p><div id="dl"></div></dialog>
 </main>
 <script>
 const $=id=>document.getElementById(id);
 const eur=c=>(c/100).toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';
 const cent=t=>{t=t.replace(/[€\s]/g,'');if(t.includes(','))t=t.replace(/\./g,'').replace(',','.');const n=Number(t);return n>0&&isFinite(n)?Math.round(n*100):0};
-const fee=s=>Math.round(s*249/10000)+35;
-let send=0;
+// Land des Käufers und Gebühr in Hundertstel Prozent, das Fenster startet immer mit Deutschland
+const LAND=[['🇩🇪 Deutschland und EU',249],['🇬🇧 Großbritannien',378],['🇺🇸 USA und Kanada',448],['🌍 Alle anderen',548]];
+let land=LAND[0], send=0;
+const proz=n=>(n/100).toLocaleString('de-DE',{minimumFractionDigits:2})+' %';
+const fee=s=>Math.round(s*land[1]/10000)+35;
 function calc(){
   const z=cent($('a').value)+cent($('v').value);
   send=0;
-  if(z){send=Math.floor((z+35)/0.9751)-2;while(send-fee(send)<z)send++}
+  if(z){send=Math.floor((z+35)/(1-land[1]/10000))-2;while(send-fee(send)<z)send++}
   $('z').textContent=eur(z);$('s').textContent=eur(send);$('g').textContent=eur(send?fee(send):0);
   $('c').textContent='Betrag kopieren';
 }
+function waehle(l){
+  land=l;
+  const de=l==LAND[0];
+  $('ln').textContent=l[0];
+  $('w').textContent=de?'Diesen Betrag musst du senden':'Diesen Betrag muss der Käufer senden';
+  $('h').textContent='Für „Waren und Dienstleistungen“ (mit Käuferschutz) an ein deutsches PayPal-Konto, in Euro: '+proz(l[1])+' + 0,35 €. Stand Dezember 2026.'
+    +(de?'':' Zahlt der Käufer in einer anderen Währung, kommt bei ihm die Umrechnung dazu.');
+  $('dl').replaceChildren(...LAND.map(x=>{
+    const b=document.createElement('button'), n=document.createElement('span'), p=document.createElement('small');
+    b.type='button';n.textContent=x[0];p.textContent=proz(x[1])+' + 0,35 €';
+    b.setAttribute('aria-pressed',x==land);b.append(n,p);
+    b.onclick=()=>{waehle(x);$('d').close();};
+    return b;
+  }));
+  calc();
+}
+$('l').onclick=()=>$('d').showModal();
+$('d').onclick=e=>{if(e.target==$('d')) $('d').close();};
+waehle(LAND[0]);
 $('a').oninput=$('v').oninput=calc;
 const zu=()=>document.activeElement.blur();
 document.querySelectorAll('.ok').forEach(b=>b.onclick=zu);

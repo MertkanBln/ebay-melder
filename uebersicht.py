@@ -88,21 +88,36 @@ BASIS = "https://api.ebay.com/buy/browse/v1/item_summary/search?"
 
 
 def ebay_rest():
-    """Wie viele Abfragen eBay heute noch erlaubt, None wenn unbekannt"""
+    """(übrige Abfragen, Stunden bis eBay neu zählt), None wenn unbekannt"""
     try:
         antwort = abruf("https://api.ebay.com/developer/analytics/v1_beta/rate_limit/"
                         "?api_name=browse&api_context=buy", kopf=KOPF)
-        raten = [r for l in antwort["rateLimits"] for x in l["resources"]
-                 if x["name"] == "buy.browse" for r in x["rates"]]
-        print("eBay-Abfragen heute übrig:", raten[0]["remaining"], "von", raten[0]["limit"])
-        return raten[0]["remaining"]
+        rate = [r for l in antwort["rateLimits"] for x in l["resources"]
+                if x["name"] == "buy.browse" for r in x["rates"]][0]
+        ende = datetime.fromisoformat(rate["reset"].replace("Z", "+00:00"))
+        stunden = min(24, max(0, (ende - datetime.now(timezone.utc)).total_seconds() / 3600))
+        return int(rate["remaining"]), stunden
     except Exception as fehler:  # nur zur Vorsorge, darf nie stören
         print("eBay-Limit unbekannt:", repr(fehler)[:100])
         return None
 
 
+def tempo(rest, suchen):
+    """Minuten bis zur nächsten Preissuche. 0 = keine, dann haben die Pushs Vorrang.
+    Der Melder braucht je Stunde etwa 13 Abfragen pro Suche, dazu Wecker, Tippfehler und Seitenbau."""
+    if rest is None:
+        return 180 if suchen <= 8 else 0
+    uebrig, stunden = rest
+    pushs = 13 * suchen + 50
+    if uebrig < stunden * pushs + 100:
+        return 0
+    return 45 if uebrig > stunden * (pushs + 65) + 200 else 165
+
+
 REST = ebay_rest()
-KNAPP = REST is not None and REST < 900  # dann haben die Pushs Vorrang
+TEMPO = tempo(REST, len(lade_produkte()))
+if REST:
+    print(f"eBay-Abfragen übrig: {REST[0]}, neue Zählung in {REST[1]:.1f} Std, Preise alle {TEMPO} Min")
 
 gruppen = {}
 cardmarket = {}
@@ -1071,25 +1086,37 @@ def suche_guenstig(begriff, ab, start):
     }), kopf=KOPF)
 
 
-VERGLEICH = [], {}  # Amazon-Zeilen und ihre eBay-Angebote, auch für den Reiter Markt
+VERGLEICH = [], {}, 0  # Amazon-Zeilen, ihre eBay-Angebote und die Uhrzeit, auch für den Reiter Markt
 
 
 def ebay_vergleich(seite):
-    """Günstigster deutscher Sofort-Kauf je Amazon-Artikel, {} wenn nicht geprüft"""
-    if KNAPP or len(lade_produkte()) > 9:  # sonst reicht das Tageslimit von eBay nicht für die Pushs
-        print("Amazon-Vergleich pausiert, damit genug Abfragen für die Pushs bleiben")
-        return {}
-
-    try:
-        zeilen = re.search(r"const R=`(.*?)`", seite, re.DOTALL)[1].strip().splitlines()
-        werte = {p[0]: p[2] / 100 for p in (preise or {"p": []})["p"]}
-        beste = vergleiche(zeilen, suche_guenstig, {a: werte[n] for a, n in AMAZON.items() if n in werte})
-    except Exception as fehler:  # der Vergleich darf die Seite nie aufhalten
-        print("Amazon-Vergleich übersprungen:", repr(fehler))
-        return {}
+    """Günstigster deutscher Sofort-Kauf je Amazon-Artikel, {} wenn nicht geprüft.
+    Baut die Seite zweimal kurz nacheinander, gilt das letzte Ergebnis weiter."""
     global VERGLEICH
-    VERGLEICH = zeilen, beste
-    print("Amazon-Vergleich:", sum(map(bool, beste.values())), "von", len(zeilen), "mit eBay-Preis")
+    zeilen = re.search(r"const R=`(.*?)`", seite, re.DOTALL)[1].strip().splitlines()
+    try:
+        alt = abruf(f"{SEITE}vergleich.json?t={int(time.time())}")
+        if alt["zeilen"] != zeilen:
+            raise ValueError("andere Liste")
+    except Exception:
+        alt = {"zeit": 0, "beste": {}}
+    alter = time.time() - alt["zeit"]
+    if TEMPO and alter > TEMPO * 60:
+        try:
+            werte = {p[0]: p[2] / 100 for p in (preise or {"p": []})["p"]}
+            beste = vergleiche(zeilen, suche_guenstig, {a: werte[n] for a, n in AMAZON.items() if n in werte})
+            if beste:
+                alt, alter = {"zeit": int(time.time()), "beste": beste}, 0
+        except Exception as fehler:  # der Vergleich darf die Seite nie aufhalten
+            print("Amazon-Vergleich übersprungen:", repr(fehler))
+    if alter > 5.5 * 3600:  # eBay erlaubt höchstens 6 Stunden alte Angebote
+        alt = {"zeit": 0, "beste": {}}
+    with open("_site/vergleich.json", "w", encoding="utf-8") as f:
+        json.dump({**alt, "zeilen": zeilen}, f, ensure_ascii=False, separators=(",", ":"))
+    beste = alt["beste"]
+    VERGLEICH = zeilen, beste, alt["zeit"]
+    print("Amazon-Vergleich:", sum(map(bool, beste.values())), "von", len(zeilen),
+          f"mit eBay-Preis, {alter / 60:.0f} Min alt" if beste else "mit eBay-Preis")
     return beste
 LAENDER = {
     "DE": "Deutschland", "AT": "Österreich", "FR": "Frankreich",
@@ -1866,7 +1893,7 @@ for ziel, _, datei in REITER:
         if fest:
             daten = json.dumps(ebay_vergleich(inhalt)).replace("<", chr(92) + "u003c")
             inhalt = inhalt.replace("</head>", f"<script>window.CMI={json.dumps(AMAZON)};"
-                                    f"window.EB={daten};window.EBZ={BAU}</script></head>", 1)
+                                    f"window.EB={daten};window.EBZ={VERGLEICH[2] or BAU}</script></head>", 1)
         with open("_site/" + datei, "w", encoding="utf-8") as f:
             f.write(inhalt)
 with open("_site/index.html", "w", encoding="utf-8") as f:
@@ -1933,7 +1960,7 @@ if os.path.exists("_site/markt.html"):
                        separators=(",", ":")).replace("<", chr(92) + "u003c")
     if preise:
         try:
-            guenstig.baue(preise, abruf, SEITE, suche_guenstig if len(lade_produkte()) <= 8 and not KNAPP else None,
+            guenstig.baue(preise, abruf, SEITE, suche_guenstig if TEMPO else None, TEMPO,
                           *VERGLEICH)
         except Exception as fehler:
             print("Günstig übersprungen:", repr(fehler)[:200])
