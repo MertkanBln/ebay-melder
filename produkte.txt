@@ -7,8 +7,8 @@
 # Gleicher Name in zwei Zeilen kommt auf der Seite in dieselbe Gruppe.
 # Zeilen mit # am Anfang werden nicht beachtet.
 
-Knock Out Kollektion | (Pokemon,Pokémon) Knock Out (Kollektion,Collection)
-Knock Out Kollektion | (Pokemon,Pokémon) Knockout (Kollektion,Collection)
+Knock Out Kollektion | (Pokemon,Pokémon) Knock Out (Kollektion,Collection) | push=deals
+Knock Out Kollektion | (Pokemon,Pokémon) Knockout (Kollektion,Collection) | push=deals
 Liberlo/Cinderace Tin | (Cinderace,Liberlo) Tin | https://www.cardmarket.com/de/Pokemon/Products/Tins/Galar-Partners-Tin-Cinderace-V-Tin
 Gortrom/Rillaboom Tin | (Rillaboom,Gortrom) Tin | https://www.cardmarket.com/de/Pokemon/Products/Tins/Galar-Partners-Tin-Rillaboom-V-Tin
 Intelleon/Inteleon Tin | (Inteleon,Intelleon) Tin | https://www.cardmarket.com/de/Pokemon/Products/Tins/Galar-Partners-Tin-Inteleon-V-Tin
