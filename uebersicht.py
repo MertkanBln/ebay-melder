@@ -136,7 +136,8 @@ white-space:normal;padding:6px}
 .w .er{border-color:#ffcb05;background:none;color:#ffcb05;font-weight:700}
 .w .er.an{background:#ffcb05;color:#111}
 .w .er:disabled{border-color:#2a3040;color:#8b93a7;font-weight:400}
-.w input{margin:8px 0 0}
+.w .zeit{display:flex;align-items:center;justify-content:center;
+min-height:44px;margin-top:8px;border:1px solid #2a3040;border-radius:10px;font-size:14px}
 .w p{font-size:12px;line-height:1.4;color:#8b93a7;margin:8px 0 0}
 .k img{width:100%;aspect-ratio:1;object-fit:contain;background:#fff}
 .k div{padding:10px}
@@ -197,79 +198,36 @@ q.oninput=zeigen;
 s.onchange=sortieren;
 sortieren();
 
-// Auktions-Erinnerung: der Themenname bleibt nur in diesem Browser
-const TAG=86400000;
-const mem={};
-function lies(k){try{return localStorage.getItem(k)}catch(e){return mem[k]||null}}
-function merke(k,v){mem[k]=v;try{localStorage.setItem(k,v)}catch(e){}}
-let gestellt={};
-try{gestellt=JSON.parse(lies('wecker')||'{}')}catch(e){}
+// Auktions-Erinnerung über den Kalender des Handys
+let gewaehlt={};
+try{gewaehlt=JSON.parse(localStorage.getItem('kalender')||'{}')}catch(e){}
 function neu(typ,text,klasse){
   const x=document.createElement(typ);
-  if(text) x.textContent=text;
+  x.textContent=text;
   if(klasse) x.className=klasse;
   return x;
 }
 function knopf(w){
-  const k=w.closest('.k'), ende=Date.parse(k.dataset.e), rest=ende-Date.now();
-  const fertig=gestellt[k.dataset.id];
-  w.replaceChildren();
-  const b=neu('button','⏰ Erinnern','er');
-  if(fertig){b.textContent='✓ '+fertig.join(' + ')+' Min vorher';b.classList.add('an');}
-  if(rest<120000){b.textContent='Beendet';b.disabled=true;}
-  else if(rest>3*TAG){
-    const ab=new Date(ende-3*TAG).toLocaleString('de-DE',
-      {day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
-    b.textContent='⏰ Erinnern ab '+ab;b.disabled=true;
-  }
-  b.onclick=()=>{ if(w.children.length>1) knopf(w); else menue(w); };
-  w.append(b);
-}
-function menue(w){
   const k=w.closest('.k'), ende=Date.parse(k.dataset.e);
-  if(!lies('thema')){
-    const i=neu('input'), ok=neu('button','Speichern'), p=neu('p','Einmalig: dein ntfy-Themenname');
-    i.placeholder='melder-…';i.autocapitalize='off';i.autocomplete='off';
-    ok.onclick=()=>{
-      const t=i.value.trim();
-      if(!/^[-_A-Za-z0-9]{1,64}$/.test(t)){p.textContent='Bitte genau den Namen aus der ntfy-App eintragen.';return;}
-      merke('thema',t);knopf(w);menue(w);
-    };
-    w.append(p,i,ok);
-    return;
-  }
-  const da=gestellt[k.dataset.id]||[];
-  const p=neu('p','');
-  [10,30,60].filter(m=>!da.includes(m)&&ende-m*60000>Date.now()+30000).forEach(m=>{
-    const b=neu('button',m+' Min vorher');
-    b.onclick=()=>stelle(w,k,ende,m,p);
-    w.append(b);
-  });
-  if(w.children.length==1) p.textContent='Keine weitere Zeit möglich.';
-  const x=neu('button','Themennamen ändern');
-  x.onclick=()=>{merke('thema','');knopf(w);menue(w);};
-  w.append(x,p);
+  const da=gewaehlt[k.dataset.id];
+  const b=neu('button','⏰ Erinnern','er');
+  if(da){b.textContent='✓ '+da+' Min gewählt';b.classList.add('an');}
+  if(ende<Date.now()+60000){b.textContent='Beendet';b.disabled=true;}
+  b.onclick=()=>{ if(w.children.length>1) knopf(w); else menue(w,k,ende); };
+  w.replaceChildren(b);
 }
-async function stelle(w,k,ende,m,p){
-  w.querySelectorAll('button').forEach(b=>b.disabled=true);
-  p.textContent='Wird gestellt…';
-  const uhr=new Date(ende).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
-  try{
-    const a=await fetch('https://ntfy.sh/',{method:'POST',body:JSON.stringify({
-      topic:lies('thema'),
-      title:'⏰ Auktion endet um '+uhr+' Uhr',
-      message:k.querySelector('.t').textContent+'\\nAntippen für den aktuellen Preis',
-      click:k.querySelector('a').href,
-      delay:String(Math.floor(ende/1000)-m*60)
-    })});
-    if(!a.ok) throw new Error(a.status);
-    gestellt[k.dataset.id]=(gestellt[k.dataset.id]||[]).concat(m).sort((x,y)=>y-x);
-    merke('wecker',JSON.stringify(gestellt));
-    knopf(w);
-  }catch(e){
-    w.querySelectorAll('button').forEach(b=>b.disabled=false);
-    p.textContent='Hat nicht geklappt. Bitte gleich nochmal versuchen.';
-  }
+function menue(w,k,ende){
+  [10,30,60].filter(m=>ende-m*60000>Date.now()+30000).forEach(m=>{
+    const l=neu('a',m+' Min vorher','zeit');
+    l.href='kalender/'+k.dataset.id+'-'+m+'.ics';
+    l.onclick=()=>{
+      gewaehlt[k.dataset.id]=m;
+      try{localStorage.setItem('kalender',JSON.stringify(gewaehlt))}catch(e){}
+      setTimeout(()=>knopf(w),500);
+    };
+    w.append(l);
+  });
+  w.append(neu('p',w.children.length>1?'Öffnet deinen Kalender. Dort auf Hinzufügen tippen.':'Endet in wenigen Minuten.'));
 }
 document.querySelectorAll('.w').forEach(knopf);
 """
@@ -368,3 +326,49 @@ with open("_site/index.html", "w", encoding="utf-8") as f:
     f.write("\n".join(seite))
 with open("_site/stand.json", "w", encoding="utf-8") as f:
     json.dump(stand, f)
+
+# --- Kalender-Dateien für die Erinnerungen an Auktionen ---
+def kalender_text(text):
+    for zeichen in ("\\", ";", ","):
+        text = text.replace(zeichen, "\\" + zeichen)
+    return " ".join(text.split())
+
+
+def falten(zeile):
+    teile, rest = [], ""
+    for zeichen in zeile:
+        if len((rest + zeichen).encode()) > 73:
+            teile.append(rest)
+            rest = ""
+        rest += zeichen
+    return "\r\n ".join(teile + [rest])
+
+
+os.makedirs("_site/kalender", exist_ok=True)
+jetzt_utc = datetime.now(timezone.utc)
+for angebote in gruppen.values():
+    for a in angebote.values():
+        if "AUCTION" not in a.get("buyingOptions", []) or not a.get("itemEndDate"):
+            continue
+        ende = datetime.fromisoformat(a["itemEndDate"].replace("Z", "+00:00"))
+        ende = ende.astimezone(timezone.utc)
+        n = nummer(a["itemId"])
+        titel = kalender_text(a["title"])
+        for minuten in (10, 30, 60):
+            zeilen = [
+                "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//ebay-melder//DE",
+                "METHOD:PUBLISH", "BEGIN:VEVENT",
+                f"UID:{n}-{minuten}@ebay-melder",
+                f"DTSTAMP:{jetzt_utc:%Y%m%dT%H%M%SZ}",
+                f"DTSTART:{ende:%Y%m%dT%H%M%SZ}",
+                f"DTEND:{ende + timedelta(minutes=5):%Y%m%dT%H%M%SZ}",
+                f"SUMMARY:⏰ Auktion endet: {titel}",
+                f"URL:https://www.ebay.de/itm/{n}",
+                f"DESCRIPTION:https://www.ebay.de/itm/{n}",
+                "BEGIN:VALARM", "ACTION:DISPLAY", f"DESCRIPTION:{titel}",
+                f"TRIGGER:-PT{minuten}M", "END:VALARM", "END:VEVENT",
+                "END:VCALENDAR",
+            ]
+            with open(f"_site/kalender/{n}-{minuten}.ics", "w",
+                      encoding="utf-8", newline="") as f:
+                f.write("\r\n".join(map(falten, zeilen)) + "\r\n")
