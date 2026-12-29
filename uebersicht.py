@@ -1,4 +1,4 @@
-import ast, base64, html, json, os, time
+import ast, base64, html, json, os, re, time
 import urllib.error, urllib.parse, urllib.request
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
@@ -10,12 +10,13 @@ def abruf(url, daten=None, kopf=None):
         return json.load(antwort)
 
 
-def lade_suchen():
+def lade_wert(name, sonst=None):
     with open("melder.py", encoding="utf-8") as f:
         for k in ast.parse(f.read()).body:
             if isinstance(k, ast.Assign):
-                if getattr(k.targets[0], "id", "") == "SUCHEN":
+                if getattr(k.targets[0], "id", "") == name:
                     return ast.literal_eval(k.value)
+    return sonst
 
 
 def hole_token():
@@ -36,11 +37,13 @@ def hole_token():
 KOPF = {
     "Authorization": "Bearer " + hole_token(),
     "X-EBAY-C-MARKETPLACE-ID": "EBAY_DE",
+    # allgemeine Berliner Postleitzahl, damit eBay den Versand berechnet
+    "X-EBAY-C-ENDUSERCTX": "contextualLocation=country%3DDE%2Czip%3D10115",
 }
 BASIS = "https://api.ebay.com/buy/browse/v1/item_summary/search?"
 
 gruppen = {}
-for name, begriff in lade_suchen().items():
+for name, begriff in lade_wert("SUCHEN").items():
     gruppe = gruppen.setdefault(name.replace("Knockout", "Knock Out"), {})
     for start in range(0, 1000, 200):
         werte = urllib.parse.urlencode({
@@ -161,6 +164,16 @@ text-decoration:none}
 .k div div{padding:0}
 .t{font-size:13px;line-height:1.35;height:4em;overflow:hidden}
 .p{font-size:18px;font-weight:700;margin:6px 0}
+.zwei{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
+.zwei input,.zwei select{margin:0;min-width:0}
+#zr{margin-bottom:8px;color:#ffcb05;border-color:#ffcb05}
+#leer{color:#c9d0e0;text-align:center;padding:30px 0}
+.k{position:relative}
+.hz{position:absolute;top:8px;right:8px;width:42px;height:42px;padding:0;
+background:rgba(14,17,23,.8);font-size:20px;line-height:1}
+.k .v{font-size:12px;line-height:1.45;color:#c9d0e0;padding:0;margin:-2px 0 8px}
+.k .v b{color:#fff;font-size:14px}
+.k em{color:#ffb74d;font-style:normal}
 .a{font-size:11px;padding:3px 8px;border-radius:99px;background:#1f6f4a}
 .a.auktion{background:#a34a12}
 .k .d{color:#8b93a7;font-size:12px;line-height:1.4;padding:0;margin-top:10px}
@@ -181,28 +194,67 @@ JS = """
 const q=document.getElementById('q');
 const s=document.getElementById('s');
 let g='alle', art='alle';
+const el=id=>document.getElementById(id);
+let herz=[];
+try{herz=JSON.parse(localStorage.getItem('herz')||'[]')}catch(e){}
+const zahl=x=>{const n=parseFloat(x.value.replace(',','.'));return isNaN(n)?null:n;};
+function passt(k){
+  const d=k.dataset, von=zahl(el('pv')), bis=zahl(el('pb'));
+  if((d.u=='1')!=(art=='aus')&&!(art=='herz'&&herz.includes(d.id))) return false;
+  if(art=='herz'&&!herz.includes(d.id)) return false;
+  if((art=='sofort'||art=='auktion')&&d.a!=art) return false;
+  if(s.value=='bald'&&(!d.e||Date.parse(d.e)<Date.now())) return false;
+  if(el('sp').value&&!d.s.split(' ').includes(el('sp').value)) return false;
+  if(el('la').value&&!el('la').value.split(' ').includes(d.l)) return false;
+  if(von!==null&&+d.p<von||bis!==null&&+d.p>bis) return false;
+  return d.t.includes(q.value.toLowerCase().trim());
+}
 function zeigen(){
+  let alle=0;
   document.querySelectorAll('section').forEach(sec=>{
     let n=0;
     sec.querySelectorAll('.k').forEach(k=>{
-      const ok=k.dataset.t.includes(q.value.toLowerCase())
-        && (art=='alle' || k.dataset.a==art);
-      k.hidden=!ok;
-      if(ok) n++;
+      k.hidden=!passt(k);
+      if(!k.hidden) n++;
     });
     sec.querySelector('h2 b').textContent=n;
-    sec.hidden = g!='alle' && sec.dataset.g!=g;
+    sec.hidden = !n || g!='alle' && sec.dataset.g!=g;
+    if(!sec.hidden) alle+=n;
   });
+  el('leer').hidden=alle>0;
+  el('zr').hidden=!(q.value||g!='alle'||art!='alle'||s.value!='neu'
+    ||['sp','la','pv','pb'].some(i=>el(i).value));
 }
 function sortieren(){
   document.querySelectorAll('.gitter').forEach(box=>{
     [...box.children].sort((x,y)=>{
       if(s.value=='neu') return y.dataset.d.localeCompare(x.dataset.d);
+      if(s.value=='bald') return (x.dataset.e||'9').localeCompare(y.dataset.e||'9');
       if(s.value=='billig') return x.dataset.p-y.dataset.p;
       return y.dataset.p-x.dataset.p;
     }).forEach(k=>box.appendChild(k));
   });
 }
+function herzen(){
+  document.querySelectorAll('.hz').forEach(b=>{
+    const id=b.parentNode.dataset.id, da=herz.includes(id);
+    b.textContent=da?'❤️':'♡';
+    b.onclick=()=>{
+      herz=herz.includes(id)?herz.filter(x=>x!=id):herz.concat(id);
+      try{localStorage.setItem('herz',JSON.stringify(herz))}catch(e){}
+      herzen(); zeigen();
+    };
+  });
+}
+el('zr').onclick=()=>{
+  q.value='';s.value='neu';g=art='alle';
+  ['sp','la','pv','pb'].forEach(i=>el(i).value='');
+  document.querySelectorAll('.reihe').forEach(r=>r.querySelectorAll('button')
+    .forEach((b,i)=>b.classList.toggle('an',i==0)));
+  sortieren();zeigen();
+};
+['sp','la'].forEach(i=>el(i).onchange=zeigen);
+['pv','pb'].forEach(i=>el(i).oninput=zeigen);
 document.querySelectorAll('.reihe button').forEach(b=>b.onclick=()=>{
   b.parentNode.querySelectorAll('button')
     .forEach(x=>x.classList.remove('an'));
@@ -212,8 +264,8 @@ document.querySelectorAll('.reihe button').forEach(b=>b.onclick=()=>{
   zeigen();
 });
 q.oninput=zeigen;
-s.onchange=sortieren;
-sortieren();
+s.onchange=()=>{sortieren();zeigen();};
+herzen();sortieren();zeigen();
 
 // Auktions-Erinnerung über den Kalender des Handys
 const $=id=>document.getElementById(id);
@@ -297,6 +349,47 @@ def zeitpunkt(wort, datum, klasse):
     return f"<div class='{klasse}'>{wort}:<br>{text} Uhr</div>"
 
 
+AUSBLENDEN = lade_wert("AUSBLENDEN", [])
+LAENDER = {
+    "DE": "Deutschland", "AT": "Österreich", "FR": "Frankreich",
+    "IT": "Italien", "ES": "Spanien", "NL": "Niederlande", "BE": "Belgien",
+    "PL": "Polen", "GB": "Großbritannien", "US": "USA", "CH": "Schweiz",
+    "JP": "Japan", "CN": "China", "HK": "Hongkong", "CA": "Kanada",
+    "AU": "Australien", "PT": "Portugal", "IE": "Irland", "CZ": "Tschechien",
+}
+EU = set("DE AT BE BG HR CY CZ DK EE FI FR GR HU IE IT LV LT LU MT NL PL PT "
+         "RO SK SI ES SE".split())
+SPRACHE_KLAR = {
+    "de": r"\bdeutsche?[rsn]?\b|\bgerman\b|\bger\b|🇩🇪",
+    "en": r"\benglisc?he?[rsn]?\b|\benglish\b|\beng\b|🇬🇧|🇺🇸",
+}
+SPRACHE_WOHL = {
+    "de": r"kollektion|\bjahre\b|liberlo|gortrom|intelleon|sammelkarten",
+    "en": r"collection|celebration|cinderace|rillaboom|\binteleon|sealed",
+}
+
+
+def sprache(titel):
+    for muster in (SPRACHE_KLAR, SPRACHE_WOHL):
+        da = [s for s, m in muster.items() if re.search(m, titel, re.IGNORECASE)]
+        if da:
+            return " ".join(da)
+    return "x"
+
+
+def in_euro(wert):
+    return f"{wert:.2f}".replace(".", ",") + " €"
+
+
+def versand(a):
+    kosten = []
+    for option in a.get("shippingOptions") or []:
+        preis = option.get("shippingCost") or {}
+        if preis.get("value") is not None and preis.get("currency", "EUR") == "EUR":
+            kosten.append(float(preis["value"]))
+    return min(kosten) if kosten else None
+
+
 def karte(a):
     auktion = "AUCTION" in a.get("buyingOptions", [])
     preis = a.get("currentBidPrice") if auktion else None
@@ -312,15 +405,33 @@ def karte(a):
     text = "Auktion" if auktion else "Sofort-Kauf"
     datum = a.get("itemCreationDate", "")
     ende = (a.get("itemEndDate") or "") if auktion else ""
+    porto = versand(a)
+    gesamt = wert + (porto or 0)
+    if porto is None:
+        porto_text = "Versand: siehe eBay"
+    elif porto == 0:
+        porto_text = "Versand gratis"
+    else:
+        porto_text = f"+ {in_euro(porto)} Versand<br><b>{in_euro(gesamt)} gesamt</b>"
+    land = (a.get("itemLocation") or {}).get("country", "")
+    zone = "de" if land == "DE" else "eu" if land in EU else "welt" if land else "x"
+    ort = html.escape(LAENDER.get(land, land)) or "Standort unbekannt"
+    if zone == "welt":
+        ort += "<br><em>Zoll/Steuer möglich</em>"
+    weg_damit = any(re.search(m, a["title"], re.IGNORECASE) for m in AUSBLENDEN)
     return "".join([
         f"<div class='k' data-t='{titel.lower()}'",
-        f" data-a='{art}' data-p='{wert}' data-d='{datum}'",
+        f" data-a='{art}' data-p='{gesamt:.2f}' data-s='{sprache(a['title'])}'",
+        f" data-l='{zone}' data-u='{int(weg_damit)}' data-d='{datum}'",
         f" data-id='{html.escape(nummer(a['itemId']))}' data-e='{ende}'>",
+        "<button class='hz' aria-label='Merken'>♡</button>",
         f"<a href='{link}'>",
         f"<img loading='lazy' src='{bild}' alt=''>",
         f"<div><div class='t'>{titel}</div>",
         f"<div class='p'>{euro} {waehrung}</div>",
+        f"<div class='v'>{porto_text}</div>",
         f"<span class='a {art}'>{text}</span>",
+        f"<div class='d'>📍 {ort}</div>",
         zeitpunkt("Eingestellt", datum, "d"),
         zeitpunkt("Endet", ende, "d e"),
         "</div></a>",
@@ -340,6 +451,7 @@ seite = [
     "<input id='q' placeholder='Suchen…'>",
     "<select id='s'>",
     "<option value='neu'>Neueste zuerst</option>",
+    "<option value='bald'>Endet bald (Auktionen)</option>",
     "<option value='billig'>Günstigste zuerst</option>",
     "<option value='teuer'>Teuerste zuerst</option>",
     "</select>",
@@ -352,7 +464,20 @@ seite += [
     "</div><div class='reihe'>",
     "<button class='an' data-a='alle'>Alles</button>",
     "<button data-a='sofort'>Sofort-Kauf</button>",
-    "<button data-a='auktion'>Auktion</button></div>",
+    "<button data-a='auktion'>Auktion</button>",
+    "<button data-a='herz'>❤️ Gemerkt</button>",
+    "<button data-a='aus'>Ausgeblendet</button></div>",
+    "<div class='zwei'><select id='sp' aria-label='Sprache'>",
+    "<option value=''>Alle Sprachen</option><option value='de'>Deutsch</option>",
+    "<option value='en'>Englisch</option>",
+    "<option value='x'>Nicht erkennbar</option></select>",
+    "<select id='la' aria-label='Standort'><option value=''>Alle Länder</option>",
+    "<option value='de'>Deutschland</option>",
+    "<option value='de eu'>EU mit Deutschland</option>",
+    "<option value='welt'>Außerhalb der EU</option></select>",
+    "<input id='pv' inputmode='decimal' placeholder='Preis von €'>",
+    "<input id='pb' inputmode='decimal' placeholder='Preis bis €'></div>",
+    "<button id='zr' hidden>✕ Filter zurücksetzen</button>",
 ]
 seite += [
     f"<details class='weg'><summary>Nicht mehr online · <b>{len(weg)}</b></summary>",
@@ -382,6 +507,7 @@ ZEITEN = [
     (2880, "2 Tage"),
 ]
 SCHNELL = (10, 30, 60)
+seite.append("<p id='leer' hidden>Keine passenden Angebote.</p>")
 seite.append(
     "<div id='bd' hidden></div><div id='bb' role='dialog' hidden><div id='b1'>"
     "<h3>Wann erinnern?</h3><p id='bn'></p><div id='bz'>"
