@@ -1,0 +1,13 @@
+# Termine für den Reiter Markt, eine Zeile pro Termin:
+# Datum | fest oder unsicher | set, produkt oder turnier | Name | Zusatz
+# Ist der Tag noch offen, steht statt des Datums zum Beispiel 2027-Q1
+# Stand: 2026-12-29
+2027-01-23 | fest | turnier | Flinke Fäuste: Vorab-Turniere | Bis 31. Januar in teilnehmenden Läden
+2027-02-06 | fest | set | Flinke Fäuste | Mega-Entwicklung, mit Mega-Lucario Z-ex
+2027-02-12 | unsicher | produkt | Mega-Rayquaza-ex Turnierkollektion | Premium-Kollektion mit 8 Boosterpacks
+2027-02-12 | unsicher | produkt | Tin-Boxen Heroischer Ansturm | Pikachu-ex, Evoli-ex und Mega-Rayquaza-ex
+2027-03-06 | unsicher | produkt | Mega-Lucario Z-ex Premium-Kollektion | Termin aus den USA
+2027-03-06 | unsicher | produkt | Stapel-Tin-Box 2027 | Bisher nur aus einer Quelle
+2027-Q1 | unsicher | produkt | Pokémon Day 2027 Kollektion | In den USA am 29. Januar
+2027-Q1 | unsicher | produkt | Mini-Tins Wundervolle Gewässer | In den USA am 29. Januar
+2027-Q1 | unsicher | produkt | Kollektion Valentinstag | In den USA am 15. Januar

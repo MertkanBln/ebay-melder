@@ -3,6 +3,7 @@ import urllib.error, urllib.parse, urllib.request
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
+import markt
 from vergleich import vergleiche
 from gemeinsam import (AMAZON, TIPP_ALLGEMEIN, TIPP_NAME, TIPP_WORTE, berichtigt, cm_produkt,
                        ist_deal, namen_liste, tippfehler)
@@ -1036,7 +1037,8 @@ jetzt = datetime.now(ZoneInfo("Europe/Berlin")).strftime("%d.%m.%Y %H:%M")
 # Reiter: nur für Seiten, die es im Repository gibt
 REITER = [("./", "eBay", None), ("amazon.html", "Amazon", "amazon.html"),
           ("paypal.html", "PayPal", "paypal.html"),
-          ("sammlung.html", "Sammlung", "sammlung.html")]
+          ("sammlung.html", "Sammlung", "sammlung.html"),
+          ("markt.html", "Markt", "markt.html")]
 NAME = "DealBär"
 SYMBOL = os.path.exists("symbol.png")
 BAU = int(time.time())
@@ -1135,10 +1137,10 @@ def farbig(css):
 
 
 MENUE_CSS = FARBWERTE + """
-.kopf{display:flex;gap:8px;margin-bottom:16px}
+.kopf{display:flex;gap:6px;margin-bottom:16px}
 .kopf .tabs{display:flex;flex:1;min-width:0;gap:2px;margin:0;padding:4px}
-.kopf .tabs a{flex:1 1 auto;padding:0 6px;font-size:14px}
-#mn{flex:none;display:grid;place-items:center;width:50px;margin:0;padding:0;
+.kopf .tabs a{flex:1 1 auto;padding:0 3px;font-size:13px}
+#mn{flex:none;display:grid;place-items:center;width:46px;margin:0;padding:0;
 border:1px solid var(--dli);border-radius:16px;background:var(--dka);color:var(--dgt)}
 .un .plus{color:#7fd6a8!important}
 .un .minus{color:#ff8a80!important}
@@ -1730,3 +1732,12 @@ for angebote in gruppen.values():
             with open(f"_site/kalender/{n}-{minuten}.ics", "w",
                       encoding="utf-8", newline="") as f:
                 f.write("\r\n".join(map(falten, zeilen)) + "\r\n")
+
+# --- Reiter Markt: Trends und Termine ---
+if os.path.exists("_site/markt.html"):
+    daten = json.dumps(markt.baue(preise, abruf, SEITE, kalender_text, falten),
+                       separators=(",", ":")).replace("<", chr(92) + "u003c")
+    with open("_site/markt.html", encoding="utf-8") as f:
+        inhalt = f.read()
+    with open("_site/markt.html", "w", encoding="utf-8") as f:
+        f.write(inhalt.replace("</head>", f"<script>window.MARKT={daten}</script></head>", 1))

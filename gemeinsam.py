@@ -39,6 +39,9 @@ SETS = {
     "delta herrschaft": "delta reign", "dunkelnacht": "pitch black",
     "wachsendes chaos": "chaos rising", "optimale ordnung": "perfect order",
     "erhabene helden": "ascended heroes",
+    "flinke fäuste": "flowing fists", "weg des champs": "champion s path",
+    "verborgenes schicksal": "hidden fates", "glänzendes schicksal": "shining fates",
+    "zenit der könige": "crown zenith",
     "karmesin purpur": "scarlet violet", "schwert schild": "sword shield",
     "sonne mond": "sun moon",
 }
