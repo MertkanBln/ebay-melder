@@ -129,6 +129,31 @@ def push(titel, text, link=None, wann=None, bild=None):
           {"Content-Type": "application/json"})
 
 
+def lade_ruhe():
+    """Liest ruhe.txt, z. B. 0-8. Ergebnis: Minuten seit Mitternacht oder None"""
+    try:
+        with open("ruhe.txt", encoding="utf-8-sig") as f:
+            text = " ".join(z for z in f.read().splitlines()
+                            if not z.lstrip().startswith("#"))
+    except (OSError, UnicodeDecodeError):
+        return None
+    zeiten = [(int(h) % 24) * 60 + int(m or 0)
+              for h, m in re.findall(r"(\d{1,2})(?::(\d{2}))?", text)]
+    if "aus" in text.lower() or len(zeiten) < 2 or zeiten[0] == zeiten[1]:
+        return None
+    return zeiten[0], zeiten[1]
+
+
+def ist_ruhe():
+    ruhe = lade_ruhe()
+    if not ruhe:
+        return False
+    jetzt = datetime.now(ZoneInfo("Europe/Berlin"))
+    minute = jetzt.hour * 60 + jetzt.minute
+    von, bis = ruhe
+    return von <= minute < bis if von < bis else minute >= von or minute < bis
+
+
 LAENDER = {
     "DE": "Deutschland", "AT": "Österreich", "FR": "Frankreich",
     "IT": "Italien", "ES": "Spanien", "NL": "Niederlande", "BE": "Belgien",
@@ -139,6 +164,30 @@ LAENDER = {
 
 def geld(wert):
     return f"{wert:.2f}".replace(".", ",") + " €"
+
+
+def gesamtpreis(a):
+    preis = a.get("currentBidPrice") or a.get("price") or {}
+    kosten = [float(o["shippingCost"]["value"])
+              for o in a.get("shippingOptions") or []
+              if (o.get("shippingCost") or {}).get("value") is not None]
+    return float(preis.get("value", 0)) + (min(kosten) if kosten else 0)
+
+
+def morgenmeldung(nacht, gefunden):
+    """Fasst zusammen, was in der Nachtruhe dazukam und noch online ist"""
+    gruppen = {}
+    for artikel_id, name in nacht:
+        if artikel_id in gefunden:
+            gruppen.setdefault(name, []).append(gesamtpreis(gefunden[artikel_id]))
+    anzahl = sum(len(p) for p in gruppen.values())
+    if not anzahl:
+        return
+    wort = "neues Angebot" if anzahl == 1 else "neue Angebote"
+    zeilen = [f"{name}: {len(p)}, ab {geld(min(p))}" for name, p in gruppen.items()]
+    push(f"☀️ {anzahl} {wort} in der Nachtruhe",
+         "\n".join(zeilen) + "\nAntippen öffnet deine Seite",
+         "https://mertkanbln.github.io/ebay-melder/")
 
 
 def beschreibe(name, a):
@@ -175,6 +224,8 @@ STOERUNG = "⚠️ Melder-Störung"
 
 def alarm(text):
     """Meldet eine Störung, aber höchstens etwa alle 12 Stunden"""
+    if ist_ruhe():
+        return  # besteht die Störung weiter, kommt der Alarm nach der Ruhe
     try:
         thema = os.environ["NTFY_TOPIC"].strip()
         url = f"https://ntfy.sh/{thema}/json?poll=1&since=12h"
@@ -266,6 +317,7 @@ token = hole_token()
 gesehen = set(stand["ids"])
 meldungen = []
 start = []
+gefunden = {}
 
 for name, begriff, _ in PRODUKTE:
     treffer = suche(token, begriff)
@@ -273,6 +325,7 @@ for name, begriff, _ in PRODUKTE:
     if neue_suche:
         start.append(f"{name}: {len(treffer)}")
     for a in treffer:
+        gefunden[a["itemId"]] = a
         if a["itemId"] not in gesehen:
             gesehen.add(a["itemId"])
             stand["ids"].append(a["itemId"])
@@ -281,6 +334,15 @@ for name, begriff, _ in PRODUKTE:
 
 if start:
     push("Neue Suche aktiv", "\n".join(start))
+neu = len(meldungen)
+if ist_ruhe():
+    # nur Artikelnummer und Produktname merken
+    stand["nacht"] = (stand.get("nacht", [])
+                      + [[a["itemId"], name] for name, a in meldungen])[-500:]
+    meldungen = []
+elif stand.get("nacht"):
+    morgenmeldung(stand["nacht"], gefunden)
+    stand["nacht"] = []
 for name, a in meldungen[:10]:
     titel, text = beschreibe(name, a)
     bild = (a.get("image") or {}).get("imageUrl")
@@ -303,4 +365,4 @@ stand["suchen"] = [begriff for _, begriff, _ in PRODUKTE]
 stand["ids"] = stand["ids"][-10000:]
 with open(DATEI, "w") as f:
     json.dump(stand, f)
-print(f"{len(meldungen)} neu, {wecker} Wecker gestellt, Minuten vorher: {minuten}")
+print(f"{neu} neu, {wecker} Wecker gestellt, Minuten vorher: {minuten}")

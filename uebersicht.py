@@ -164,13 +164,22 @@ justify-content:space-between;gap:8px}
 .stand a{color:#ffcb05;border:1px solid #ffcb05;border-radius:99px;
 padding:9px 14px;font-size:14px;font-weight:700;text-decoration:none;
 white-space:nowrap}
+.stand.kn2{margin-top:-4px}
+.kn2 a{flex:1;text-align:center}
 .alarm{background:#5a1d1d;color:#fff;border-radius:12px;padding:12px 14px;
 margin-bottom:10px;font-size:15px}
 .cm{display:flex;gap:8px;margin:-4px 0 12px}
 .cm a{flex:1;display:flex;align-items:center;justify-content:center;
 min-height:44px;border-radius:12px;background:#1c3f9e;color:#fff;
 font-size:15px;font-weight:600;text-decoration:none}
-.best{position:absolute;top:8px;left:8px;z-index:1;background:#ffcb05;color:#111;
+.bl{position:absolute;top:8px;left:8px;z-index:1;display:flex;
+flex-direction:column;align-items:flex-start;gap:5px;pointer-events:none}
+.neu{background:#2f7bff;color:#fff;font-size:12px;font-weight:800;
+padding:5px 9px;border-radius:99px}
+.k .x{font-size:13px;font-weight:600;color:#7fd6a8;padding:0;margin-top:8px;
+white-space:nowrap}
+.k .x.b{color:#ffcb05}
+.best{background:#ffcb05;color:#111;
 font-size:11px;font-weight:800;padding:5px 8px;border-radius:99px}
 input,select{width:100%;box-sizing:border-box;padding:12px;margin-bottom:8px;
 border-radius:12px;border:1px solid #2a3040;background:#171b25;color:#eef;
@@ -326,6 +335,23 @@ document.querySelectorAll('.reihe button').forEach(b=>b.onclick=()=>{
 });
 q.oninput=zeigen;
 s.onchange=()=>{sortieren();zeigen();};
+// NEU: alles, was beim letzten Besuch noch nicht da war (Pause ab 30 Minuten)
+(()=>{
+  const ids=[...document.querySelectorAll('.k')].map(k=>k.dataset.id);
+  let b=null;
+  try{b=JSON.parse(localStorage.getItem('besuch'))}catch(e){}
+  if(!b||!Array.isArray(b.alt)) b={alt:ids,jetzt:ids};
+  else if(Date.now()-b.zeit>1800000) b.alt=[...new Set(b.alt.concat(b.jetzt))].slice(-4000);
+  const alt=new Set(b.alt);
+  document.querySelectorAll('.k').forEach(k=>{
+    if(alt.has(k.dataset.id)) return;
+    const n=document.createElement('span');
+    n.className='neu'; n.textContent='NEU';
+    k.querySelector('.bl').prepend(n);
+  });
+  try{localStorage.setItem('besuch',JSON.stringify(
+    {alt:b.alt,jetzt:[...new Set((b.jetzt||[]).concat(ids))].slice(-1500),zeit:Date.now()}))}catch(e){}
+})();
 herzen();sortieren();zeigen();
 
 // Auktions-Erinnerung über den Kalender des Handys
@@ -481,6 +507,15 @@ def karte(a, bestes=False):
         "welt": "<br><em>Zoll/Steuer möglich</em>",
         "x": "<br>Bitte bei eBay prüfen",
     }.get(zone, "<br>Kein Zoll")
+    if auktion:
+        gebote = a.get("bidCount")
+        zusatz = ("🔨 Gebote: siehe eBay" if gebote is None
+                  else "🔨 Noch kein Gebot" if gebote == 0
+                  else "🔨 1 Gebot" if gebote == 1 else f"🔨 {gebote} Gebote")
+    elif "BEST_OFFER" in a.get("buyingOptions", []):
+        zusatz = "💬 Preisvorschlag"
+    else:
+        zusatz = "Festpreis"
     weg_damit = any(re.search(m, a["title"], re.IGNORECASE) for m in AUSBLENDEN)
     return "".join([
         f"<div class='k' data-t='{titel.lower()}'",
@@ -488,13 +523,15 @@ def karte(a, bestes=False):
         f" data-l='{zone}' data-u='{int(weg_damit)}' data-d='{datum}'",
         f" data-id='{html.escape(nummer(a['itemId']))}' data-e='{ende}'>",
         "<button class='hz' aria-label='Merken'>♡</button>",
-        "<span class='best'>🏆 Günstigstes</span>" if bestes else "",
+        "<span class='bl'>" + ("<span class='best'>🏆 Günstigstes</span>"
+                               if bestes else "") + "</span>",
         f"<a href='{link}'>",
         f"<img loading='lazy' src='{bild}' alt=''>",
         f"<div><div class='t'>{titel}</div>",
         f"<div class='p'>{euro} {waehrung}</div>",
         f"<div class='v'>{porto_text}</div>",
         f"<span class='a {art}'>{text}</span>",
+        f"<div class='x{' b' if auktion else ''}'>{zusatz}</div>",
         f"<div class='d'>📍 {ort}</div>",
         zeitpunkt("Eingestellt", datum, "d"),
         zeitpunkt("Endet", ende, "d e")
@@ -511,6 +548,29 @@ jetzt = datetime.now(ZoneInfo("Europe/Berlin")).strftime("%d.%m.%Y %H:%M")
 REITER = [("./", "eBay", None), ("amazon.html", "Amazon", "amazon.html"),
           ("paypal.html", "PayPal", "paypal.html")]
 REITER = [t for t in REITER if t[2] is None or os.path.exists(t[2])]
+
+
+def lade_ruhe():
+    """Liest ruhe.txt, z. B. 0-8. Ergebnis: Minuten seit Mitternacht oder None"""
+    try:
+        with open("ruhe.txt", encoding="utf-8-sig") as f:
+            text = " ".join(z for z in f.read().splitlines()
+                            if not z.lstrip().startswith("#"))
+    except (OSError, UnicodeDecodeError):
+        return None
+    zeiten = [(int(h) % 24) * 60 + int(m or 0)
+              for h, m in re.findall(r"(\d{1,2})(?::(\d{2}))?", text)]
+    if "aus" in text.lower() or len(zeiten) < 2 or zeiten[0] == zeiten[1]:
+        return None
+    return zeiten[0], zeiten[1]
+
+
+def ruhe_text():
+    ruhe = lade_ruhe()
+    if not ruhe:
+        return "aus"
+    return "–".join(f"{m // 60}" + (f":{m % 60:02d}" if m % 60 else "")
+                    for m in ruhe) + " Uhr"
 
 
 def reiter(aktiv):
@@ -580,7 +640,9 @@ seite = [
     f"<title>Meine Angebote</title><style>{CSS}</style>",
     reiter("./"),
     "<h1>⚡ Meine Angebote</h1>",
-    f"<div class='stand'><span>Stand: {jetzt}</span>",
+    f"<div class='stand'>Stand: {jetzt}</div><div class='stand kn2'>",
+    "<a href='https://github.com/MertkanBln/ebay-melder/edit/main/ruhe.txt' "
+    f"target='_blank' rel='noopener'>🌙 Nachtruhe: {ruhe_text()}</a>",
     "<a href='https://github.com/MertkanBln/ebay-melder/edit/main/produkte.txt' "
     "target='_blank' rel='noopener'>＋ Produkt</a></div>",
     push_status(),
