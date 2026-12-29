@@ -1,5 +1,6 @@
-import ast, base64, html, json, os, urllib.parse, urllib.request
-from datetime import datetime
+import ast, base64, html, json, os, time
+import urllib.error, urllib.parse, urllib.request
+from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 
@@ -52,6 +53,62 @@ for name, begriff in lade_suchen().items():
         if start + 200 >= antwort.get("total", 0):
             break
 
+# --- Nicht mehr online: gespeichert werden nur Artikelnummer, Produkt, Datum ---
+SEITE = "https://mertkanbln.github.io/ebay-melder/"
+ARTIKEL = "https://api.ebay.com/buy/browse/v1/item/"
+MAX_PRUEFEN = 60
+TAGE = 90
+
+
+def lade_stand():
+    try:
+        return abruf(f"{SEITE}stand.json?t={int(time.time())}")
+    except urllib.error.HTTPError as fehler:
+        if fehler.code == 404:  # allererster Lauf
+            return {"online": {}, "weg": {}}
+        raise  # sonst abbrechen, damit nichts verloren geht
+
+
+def ist_weg(artikel_id):
+    try:
+        a = abruf(ARTIKEL + urllib.parse.quote(artikel_id, safe=""), kopf=KOPF)
+    except urllib.error.HTTPError as fehler:
+        return fehler.code == 404
+    except OSError:
+        return False
+    ende = a.get("itemEndDate")
+    if not ende:
+        return False
+    ende = datetime.fromisoformat(ende.replace("Z", "+00:00"))
+    return ende < datetime.now(timezone.utc)
+
+
+def nummer(artikel_id):
+    teile = artikel_id.split("|")
+    return teile[1] if len(teile) > 1 else artikel_id
+
+
+stand = lade_stand()
+heute = datetime.now(ZoneInfo("Europe/Berlin")).date()
+aktuell = {}
+for name, angebote in gruppen.items():
+    for artikel_id in angebote:
+        aktuell.setdefault(nummer(artikel_id), [artikel_id, name])
+
+weg = {n: w for n, w in stand["weg"].items() if n not in aktuell}
+fehlend = [(n, w) for n, w in stand["online"].items() if n not in aktuell]
+spaeter = fehlend[MAX_PRUEFEN:]
+noch_da = []
+for n, (artikel_id, name) in fehlend[:MAX_PRUEFEN]:
+    if ist_weg(artikel_id):
+        weg[n] = [name, heute.isoformat()]
+    else:
+        noch_da.append((n, [artikel_id, name]))
+
+grenze = (heute - timedelta(days=TAGE)).isoformat()
+weg = {n: w for n, w in weg.items() if w[1] >= grenze}
+stand = {"online": {**dict(spaeter), **dict(noch_da), **aktuell}, "weg": weg}
+
 CSS = """
 :root{color-scheme:dark}
 body{margin:0;padding:16px;background:#0e1117;color:#eef;
@@ -78,6 +135,15 @@ border:1px solid #2a3040;border-radius:14px;color:#eef;text-decoration:none}
 .p{font-size:18px;font-weight:700;margin:6px 0}
 .a{font-size:11px;padding:3px 8px;border-radius:99px;background:#1f6f4a}
 .a.auktion{background:#a34a12}
+.weg{background:#171b25;border:1px solid #2a3040;border-radius:14px;
+padding:12px 14px;margin:8px 0}
+.weg summary{font-weight:700;font-size:16px}
+.weg summary b{color:#ffcb05}
+.weg p{color:#8b93a7;font-size:13px}
+.weg h3{font-size:14px;margin:14px 0 4px}
+.weg a{display:flex;justify-content:space-between;padding:10px 0;color:#9ecbff;
+text-decoration:none;border-top:1px solid #2a3040;font-size:14px}
+.weg a span{color:#8b93a7}
 [hidden]{display:none!important}
 """
 
@@ -170,6 +236,20 @@ seite += [
     "<button data-a='sofort'>Sofort-Kauf</button>",
     "<button data-a='auktion'>Auktion</button></div>",
 ]
+seite += [
+    f"<details class='weg'><summary>Nicht mehr online · <b>{len(weg)}</b></summary>",
+    "<p>Verkauft, beendet oder gelöscht. Antippen zeigt bei eBay, was es war.</p>",
+]
+for name in dict.fromkeys(w[0] for w in weg.values()):
+    seite.append(f"<h3>{html.escape(name)}</h3>")
+    liste = [(w[1], n) for n, w in weg.items() if w[0] == name]
+    for datum, n in sorted(liste, reverse=True):
+        tag = datetime.fromisoformat(datum).strftime("%d.%m.%Y")
+        seite.append(
+            f"<a href='https://www.ebay.de/itm/{html.escape(n)}'>"
+            f"Artikel {html.escape(n)}<span>{tag}</span></a>"
+        )
+seite.append("</details>")
 for i, (name, angebote) in enumerate(gruppen.items()):
     seite.append(f"<section data-g='{i}'>")
     seite.append(f"<h2>{html.escape(name)} · <b>{len(angebote)}</b></h2>")
@@ -181,3 +261,5 @@ seite.append(f"<script>{JS}</script>")
 os.makedirs("_site", exist_ok=True)
 with open("_site/index.html", "w", encoding="utf-8") as f:
     f.write("\n".join(seite))
+with open("_site/stand.json", "w", encoding="utf-8") as f:
+    json.dump(stand, f)
