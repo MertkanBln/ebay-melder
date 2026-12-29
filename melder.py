@@ -395,6 +395,32 @@ def will_push(name, a):
     return True
 
 
+def lade_waechter():
+    """(läuft, Nummern): Was hat der Wächter bei Cloudflare schon gemeldet?
+    Ohne waechter.txt oder ohne Lebenszeichen arbeitet der Melder wie immer allein."""
+    try:
+        with open("waechter.txt", encoding="utf-8") as f:
+            adresse = f.read().strip().rstrip("/")
+    except OSError:
+        return False, set()
+    if not adresse.startswith("https://"):
+        return False, set()
+    try:
+        a = abruf(f"{adresse}/stand.json?t={int(time.time())}", kopf={"User-Agent": "DealBaer/1.0"})
+        alter = time.time() - a["zeit"]
+        if alter < a["takt"] * 60 + 240:
+            if time.time() - stand.get("waechter", 0) > 3000:  # nicht bei jedem Lauf speichern
+                stand["waechter"] = int(time.time())
+            return True, set(a["ids"])
+        print(f"Wächter: letztes Lebenszeichen vor {alter / 60:.0f} Min")
+    except (OSError, ValueError, KeyError, TypeError) as fehler:
+        print("Wächter nicht erreichbar:", repr(fehler)[:100])
+    if stand.get("waechter") and time.time() - stand["waechter"] > 7200:
+        alarm("Der Wächter bei Cloudflare meldet sich seit mindestens einer Stunde nicht. "
+              "Der normale Melder übernimmt und prüft wieder alle 5 Minuten.")
+    return False, set()
+
+
 PRODUKTE = lade_produkte()
 MODI = push_modi()
 stand = {"ids": [], "suchen": []}
@@ -409,7 +435,15 @@ meldungen = []
 start = []
 gefunden = {}
 
-for name, begriff, _ in PRODUKTE:
+WACHT, GEMELDET = lade_waechter()
+stand["ids"] += sorted(GEMELDET - gesehen)  # sofort merken, falls der Wächter später ausfällt
+gesehen |= GEMELDET
+WACHT = WACHT and not ist_ruhe()  # in der Ruhe sammelt der Melder für die Zusammenfassung
+warte = {i: z for i, z in stand.get("warte", {}).items() if time.time() - z < 86400}
+# Läuft der Wächter, reicht als Reserve eine Prüfung pro Viertelstunde
+nur_reserve = (WACHT and not stand.get("nacht") and time.time() - stand.get("voll", 0) < 13 * 60
+               and all(begriff in stand["suchen"] for _, begriff, _ in PRODUKTE))
+for name, begriff, _ in [] if nur_reserve else PRODUKTE:
     treffer = suche(token, begriff)
     neue_suche = begriff not in stand["suchen"]
     if neue_suche:
@@ -417,6 +451,11 @@ for name, begriff, _ in PRODUKTE:
     for a in treffer:
         gefunden[a["itemId"]] = a
         if a["itemId"] not in gesehen:
+            if WACHT and not neue_suche:
+                # dem Wächter Zeit lassen, erst danach selbst melden
+                if time.time() - warte.setdefault(a["itemId"], int(time.time())) < 10 * 60:
+                    continue
+            warte.pop(a["itemId"], None)
             gesehen.add(a["itemId"])
             stand["ids"].append(a["itemId"])
             if not neue_suche and not unpassend(a["title"]):
@@ -480,8 +519,14 @@ if minuten:
 if time.time() - stand.get("lauf", 0) > 3300:
     pruefe_seite()
     stand["lauf"] = int(time.time())
-stand["suchen"] = [begriff for _, begriff, _ in PRODUKTE]
+if not nur_reserve:
+    stand["suchen"] = [begriff for _, begriff, _ in PRODUKTE]
+    if WACHT:
+        stand["voll"] = int(time.time())
+if warte or "warte" in stand:
+    stand["warte"] = warte
 stand["ids"] = stand["ids"][-10000:]
 with open(DATEI, "w") as f:
     json.dump(stand, f)
+print("Wächter läuft" + (", nur Reserve" if nur_reserve else ", alles geprüft") if WACHT else "Ohne Wächter")
 print(f"{neu} neu, {wecker} Wecker gestellt, Minuten vorher: {minuten}")

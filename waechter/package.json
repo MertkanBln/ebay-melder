@@ -1,0 +1,17 @@
+{
+  "name": "dealbaer-waechter",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Schaut jede Minute bei eBay nach neuen Angeboten und schickt sofort einen Push",
+  "scripts": { "deploy": "wrangler deploy" },
+  "devDependencies": { "wrangler": "^4.60.0" },
+  "cloudflare": {
+    "bindings": {
+      "EBAY_APP_ID": { "description": "App ID (Client ID) aus deinem eBay-Entwicklerkonto, Production" },
+      "EBAY_CERT_ID": { "description": "Cert ID (Client Secret) aus deinem eBay-Entwicklerkonto, Production" },
+      "NTFY_TOPIC": { "description": "Dein ntfy-Thema, genau wie in der ntfy-App" },
+      "DB": { "description": "Merkt sich, welche Angebote schon gemeldet wurden" }
+    }
+  }
+}

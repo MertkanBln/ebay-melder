@@ -7,6 +7,7 @@ import guenstig
 import markt
 import tippfehler as tipp
 from vergleich import vergleiche
+import gemeinsam
 from gemeinsam import (AMAZON, TIPP_ALLGEMEIN, TIPP_NAME, TIPP_WORTE, berichtigt, cm_produkt,
                        ist_deal, ist_neu, mit_auswahl, namen_liste, tippfehler)
 
@@ -102,13 +103,23 @@ def ebay_rest():
         return None
 
 
+def waechter_an():
+    """Steht in waechter.txt die Adresse des Wächters bei Cloudflare?"""
+    try:
+        with open("waechter.txt", encoding="utf-8") as f:
+            return f.read().strip().startswith("https://")
+    except OSError:
+        return False
+
+
 def tempo(rest, suchen):
     """Minuten bis zur nächsten Preissuche. 0 = keine, dann haben die Pushs Vorrang.
     Der Melder braucht je Stunde etwa 13 Abfragen pro Suche, dazu Wecker, Tippfehler und Seitenbau."""
     if rest is None:
         return 180 if suchen <= 8 else 0
     uebrig, stunden = rest
-    pushs = 13 * suchen + 50
+    # Mit Wächter: tagsüber jede Minute, nachts alle 5 Minuten, der Melder nur noch als Reserve
+    pushs = 145 if waechter_an() else 13 * suchen + 50
     if uebrig < stunden * pushs + 100:
         return 0
     return 45 if uebrig > stunden * (pushs + 65) + 200 else 165
@@ -1909,6 +1920,15 @@ if preise:
     with open("_site/preise.json", "w", encoding="utf-8") as f:
         json.dump(preise, f, ensure_ascii=False, separators=(",", ":"))
     print("Cardmarket-Preise:", len(preise["p"]), "Produkte, Stand", preise["stand"])
+    # Regeln für den Wächter bei Cloudflare, damit Push und Seite immer gleich rechnen
+    with open("_site/waechter.json", "w", encoding="utf-8") as f:
+        json.dump({
+            "sets": gemeinsam.SETS, "figuren": gemeinsam.FIGUREN, "reihen": gemeinsam.REIHEN,
+            "fuell": sorted(gemeinsam.FUELL), "unsicher": gemeinsam.UNSICHER.pattern, "deal": gemeinsam.DEAL,
+            "ausblenden": AUSBLENDEN, "laender": lade_wert("LAENDER", {}),
+            "namen": {n: p[2] for n, p in namen_liste(preise).items()
+                      if re.search(r" (booster box|elite trainer box)( 18 boosters)?$|knock out collection|^galar partners tin", n)},
+        }, f, ensure_ascii=False, separators=(",", ":"))
 
 # --- Kalender-Dateien für die Erinnerungen an Auktionen ---
 def kalender_text(text):

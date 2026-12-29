@@ -24,15 +24,25 @@ jobs:
     environment:
       name: github-pages
     steps:
+      # GitHubs eigener Zeitplan ist nur Reserve: nichts tun, wenn die Seite noch frisch ist
+      - id: alter
+        run: |
+          alt=$(curl -sf --max-time 20 "https://mertkanbln.github.io/ebay-melder/version.json?t=$(date +%s)" | python3 -c "import json,sys,time;print(int(time.time()-json.load(sys.stdin)['v']))" || echo 999999)
+          echo "Seite ist ${alt} Sekunden alt"
+          if [ "${{ github.event_name }}" = "schedule" ] && [ "$alt" -lt 2700 ]; then echo "bauen=nein" >> "$GITHUB_OUTPUT"; else echo "bauen=ja" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/checkout@v4
+        if: steps.alter.outputs.bauen == 'ja'
       - run: python3 uebersicht.py
+        if: steps.alter.outputs.bauen == 'ja'
         env:
           EBAY_APP_ID: ${{ secrets.EBAY_APP_ID }}
           EBAY_CERT_ID: ${{ secrets.EBAY_CERT_ID }}
           FRISCH: ${{ inputs.frisch }}
       - uses: actions/upload-pages-artifact@v3
+        if: steps.alter.outputs.bauen == 'ja'
       - uses: actions/deploy-pages@v4
         id: erster
+        if: steps.alter.outputs.bauen == 'ja'
         continue-on-error: true
       - if: steps.erster.outcome == 'failure'
         run: sleep 20

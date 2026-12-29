@@ -1,0 +1,9 @@
+{
+  "name": "dealbaer-waechter",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "triggers": { "crons": ["* * * * *"] },
+  "d1_databases": [{ "binding": "DB", "database_name": "dealbaer" }],
+  "observability": { "enabled": true }
+}
