@@ -11,6 +11,7 @@ import urllib.request
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
+import tippfehler as tipp
 from gemeinsam import (TIPP_ALLGEMEIN, TIPP_NAME, TIPP_WORTE, berichtigt, cm_produkt,
                        ist_deal, namen_liste, push_modi, tippfehler)
 
@@ -253,12 +254,14 @@ def beschreibe(name, a):
         weniger = cm - gesamt
         if deal:
             titel = f"🔥 {geld(weniger)} unter Cardmarket"
-            text = (f"{a['title']}\n{geld(gesamt)} gesamt · Cardmarket {geld(cm)}\n{art}"
-                    + (" · Verkäufer hat sich vertippt" if a.get("_richtig") else ""))
+            text = (f"{a['title']}\n{geld(gesamt)} gesamt · Cardmarket {geld(cm)}\n{art}")
         elif auktion and weniger > 0:
             text += f"\nGebot gerade {geld(weniger)} unter Cardmarket"
         else:
             text += f"\n{geld(abs(weniger))} {'unter' if weniger > 0 else 'über'} Cardmarket"
+    if a.get("_fehler"):
+        text += (f"\n✏️ {'Großer' if tipp.gross(a['_fehler']) else 'Kleiner'} Fehler: "
+                 + ", ".join(f"{f} → {r}" for f, r in a["_fehler"]))
     if land:
         text += f"\n📍 {LAENDER.get(land, land)}"
     return titel, text
@@ -361,10 +364,10 @@ def tippfehler_suchen():
             continue
         dabei.append(begriff)
         for a in suche(token, begriff):
-            richtig = berichtigt(a["title"], worte)
-            if not richtig or unpassend(a["title"]):
+            if not berichtigt(a["title"], worte) or unpassend(a["title"]):
                 continue
-            a["_richtig"] = richtig
+            a["_fehler"] = tipp.fehler(a["title"], worte)
+            a["_richtig"] = tipp.verbessert(a["title"], a["_fehler"])
             gefunden.setdefault(a["itemId"], a)
             if a["itemId"] in gesehen:
                 continue

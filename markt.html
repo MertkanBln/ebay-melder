@@ -19,7 +19,29 @@ h2{margin:20px 2px 8px;font-size:18px}
 .wahl{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:14px;background:#171b25}
 .wahl button{min-height:46px;padding:0;border:0;border-radius:11px;background:none;color:#c9d0e0;font-size:16px;font-weight:700}
 .wahl button[aria-pressed=true]{background:#ffcb05;color:#111}
-.drei{grid-template-columns:repeat(3,1fr)}
+.vier{grid-template-columns:repeat(4,1fr)}
+.vier button{font-size:14.5px;letter-spacing:-.01em}
+.bi{flex:none;position:relative;display:grid;place-items:center;overflow:hidden;width:52px;height:52px;border-radius:11px;background:rgba(255,203,5,.11)}
+.bi img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;padding:3px;background:#fffffe}
+.bi svg{width:34px;height:34px}
+.fo{position:relative;display:grid;place-items:center;height:232px;margin-top:14px;overflow:hidden;border-radius:18px;background:rgba(255,203,5,.09)}
+.fo svg{width:92px;height:92px}
+.fo img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;padding:12px;background:#fffffe}
+.fo.ohne{height:128px}
+.fq{display:flex;justify-content:space-between;gap:10px;margin:7px 2px 0;color:#a2abc0;font-size:12.5px;line-height:1.4}
+.fq a{flex:none;padding:4px 0 8px;color:#ffcb05;font-weight:700;text-decoration:none}
+.ang{display:flex;align-items:center;gap:11px;margin-top:12px;padding:10px;border:1px solid #3fa676;border-radius:15px;color:#eef;text-decoration:none}
+.ang .bi{width:62px;height:62px}
+.ang .bi img{padding:0}
+.ang small{display:block;color:#a2abc0;font-size:13px;line-height:1.35}
+.ang b{display:block;margin:1px 0;font-size:19px;color:#7fd6a8}
+.gk{display:flex;align-items:center;gap:9px;margin:20px 2px 8px}
+.gk h2{margin:0}
+.gk svg{width:28px;height:28px;flex:none}
+#gl .li>.top{padding:13px 12px}
+#gl .top .bi{width:76px;height:76px}
+#gl .top .re b{font-size:20px;color:#7fd6a8}
+#gl .top .m b{font-size:17px}
 .klein{grid-template-columns:repeat(4,1fr);margin-top:12px}
 .klein button{min-height:40px;font-size:14px}
 .klein button[aria-pressed=true]{background:#2a3040;color:#fff}
@@ -101,11 +123,12 @@ dialog li::marker{color:#ffcb05;content:'✓  '}
 <main>
 <div class="tabs"><a href="./">eBay</a></div>
 <h1>Markt</h1>
-<div class="wahl drei" id="w"><button type="button" data-w="trends">Trends</button><button type="button" data-w="produkte">Produkte</button><button type="button" data-w="termine">Termine</button></div>
+<div class="wahl vier" id="w"><button type="button" data-w="trends">Trends</button><button type="button" data-w="guenstig">Günstig</button><button type="button" data-w="produkte">Produkte</button><button type="button" data-w="termine">Termine</button></div>
 <div id="trends">
 <div class="wahl klein" id="t"><button type="button" data-t="7">7 Tage</button><button type="button" data-t="14">14 Tage</button><button type="button" data-t="30">30 Tage</button><button type="button" data-t="90">90 Tage</button></div>
 <div id="tl"></div>
 </div>
+<div id="guenstig" hidden><div id="gl" aria-live="polite"></div></div>
 <div id="produkte" hidden>
 <button type="button" id="zk" hidden>‹ Alle Kategorien</button>
 <label class="su"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13M15.5 15.5L21 21"/></svg><input id="pq" type="search" autocomplete="off" enterkeyhint="search"></label>
@@ -121,8 +144,11 @@ const neu=(art,klasse,text)=>{const x=document.createElement(art);if(klasse) x.c
 const euro=c=>(c/100).toFixed(2).replace('.',',').replace(/\B(?=(\d{3})+,)/g,'.')+'\u00a0€';
 const tag=t=>new Date(t+'T12:00:00');
 const kurz=t=>tag(t).toLocaleDateString('de-DE',{day:'numeric',month:'numeric',year:'numeric'});
+const SYM={"ttb": "<svg viewBox='0 0 48 48' aria-hidden='true'><path d='M7 17h34v23a3 3 0 0 1-3 3H10a3 3 0 0 1-3-3z' fill='#ffcb05'/><path d='M5 9a3 3 0 0 1 3-3h32a3 3 0 0 1 3 3v9H5z' fill='#ffe680'/><path d='M5 18h38' stroke='#4a3800' stroke-width='1.6'/><path d='M27.05 20.5l-6.75 10.8h4.86l-2.16 8.100000000000001l8.100000000000001 -11.340000000000002h-5.13l3.5100000000000002 -7.56z' fill='#4a3800'/><\/svg>", "bundle": "<svg viewBox='0 0 48 48' aria-hidden='true'><g transform='rotate(-13 24 44)'><path d='M8 11L9.3 9.4L10.7 11.0L12.0 9.4L13.3 11.0L14.7 9.4L16.0 11.0L17.3 9.4L18.7 11.0L20.0 9.4L21.3 11.0L22.7 9.4L24.0 11.0V39L22.7 40.6L21.3 39.0L20.0 40.6L18.7 39.0L17.3 40.6L16.0 39.0L14.7 40.6L13.3 39.0L12.0 40.6L10.7 39.0L9.3 40.6L8.0 39.0Z' fill='#ffe680'/><path d='M8 14.2h16M8 35.8h16' stroke='#4a3800' stroke-width='1.1' opacity='.55'/><path d='M10.879999999999999 31.16L17.92 17.72h3.2L14.08 31.16Z' fill='#ffcb05' opacity='.75'/><\/g><g transform='rotate(13 24 44)'><path d='M24 11L25.3 9.4L26.7 11.0L28.0 9.4L29.3 11.0L30.7 9.4L32.0 11.0L33.3 9.4L34.7 11.0L36.0 9.4L37.3 11.0L38.7 9.4L40.0 11.0V39L38.7 40.6L37.3 39.0L36.0 40.6L34.7 39.0L33.3 40.6L32.0 39.0L30.7 40.6L29.3 39.0L28.0 40.6L26.7 39.0L25.3 40.6L24.0 39.0Z' fill='#ffe680'/><path d='M24 14.2h16M24 35.8h16' stroke='#4a3800' stroke-width='1.1' opacity='.55'/><path d='M26.88 31.16L33.92 17.72h3.2L30.08 31.16Z' fill='#ffcb05' opacity='.75'/><\/g><rect x='14' y='7' width='20' height='36' style='fill:var(--dka)' rx='1'/><path d='M15.5 8.5L16.9 6.9L18.3 8.5L19.8 6.9L21.2 8.5L22.6 6.9L24.0 8.5L25.4 6.9L26.8 8.5L28.2 6.9L29.7 8.5L31.1 6.9L32.5 8.5V40.5L31.1 42.1L29.7 40.5L28.2 42.1L26.8 40.5L25.4 42.1L24.0 40.5L22.6 42.1L21.2 40.5L19.8 42.1L18.3 40.5L16.9 42.1L15.5 40.5Z' fill='#ffcb05'/><path d='M15.5 11.7h17M15.5 37.3h17' stroke='#4a3800' stroke-width='1.1' opacity='.55'/><path d='M18.56 31.54L26.04 16.18h3.4000000000000004L21.96 31.54Z' fill='#ffe680' opacity='.75'/><\/svg>", "d36": "<svg viewBox='0 0 48 48' aria-hidden='true'><path d='M6.0 6L6.5 4.4L7.1 6.0L7.6 4.4L8.1 6.0L8.7 4.4L9.2 6.0L9.7 4.4L10.3 6.0L10.8 4.4L11.3 6.0L11.9 4.4L12.4 6.0V28L11.9 29.6L11.3 28.0L10.8 29.6L10.3 28.0L9.7 29.6L9.2 28.0L8.7 29.6L8.1 28.0L7.6 29.6L7.1 28.0L6.5 29.6L6.0 28.0Z' fill='#ffcb05'/><path d='M6.0 9.2h6.4M6.0 24.8h6.4' stroke='#4a3800' stroke-width='1.1' opacity='.55'/><path d='M7.152 21.84L9.968 11.28h1.2800000000000002L8.432 21.84Z' fill='#ffe680' opacity='.75'/><path d='M13.4 6L13.9 4.4L14.5 6.0L15.0 4.4L15.5 6.0L16.1 4.4L16.6 6.0L17.1 4.4L17.7 6.0L18.2 4.4L18.7 6.0L19.3 4.4L19.8 6.0V28L19.3 29.6L18.7 28.0L18.2 29.6L17.7 28.0L17.1 29.6L16.6 28.0L16.1 29.6L15.5 28.0L15.0 29.6L14.5 28.0L13.9 29.6L13.4 28.0Z' fill='#ffe680'/><path d='M13.4 9.2h6.4M13.4 24.8h6.4' stroke='#4a3800' stroke-width='1.1' opacity='.55'/><path d='M14.552 21.84L17.368000000000002 11.28h1.2800000000000002L15.832 21.84Z' fill='#ffe680' opacity='.75'/><path d='M20.8 6L21.3 4.4L21.9 6.0L22.4 4.4L22.9 6.0L23.5 4.4L24.0 6.0L24.5 4.4L25.1 6.0L25.6 4.4L26.1 6.0L26.7 4.4L27.2 6.0V28L26.7 29.6L26.1 28.0L25.6 29.6L25.1 28.0L24.5 29.6L24.0 28.0L23.5 29.6L22.9 28.0L22.4 29.6L21.9 28.0L21.3 29.6L20.8 28.0Z' fill='#ffcb05'/><path d='M20.8 9.2h6.4M20.8 24.8h6.4' stroke='#4a3800' stroke-width='1.1' opacity='.55'/><path d='M21.952 21.84L24.768 11.28h1.2800000000000002L23.232 21.84Z' fill='#ffe680' opacity='.75'/><path d='M28.200000000000003 6L28.7 4.4L29.3 6.0L29.8 4.4L30.3 6.0L30.9 4.4L31.4 6.0L31.9 4.4L32.5 6.0L33.0 4.4L33.5 6.0L34.1 4.4L34.6 6.0V28L34.1 29.6L33.5 28.0L33.0 29.6L32.5 28.0L31.9 29.6L31.4 28.0L30.9 29.6L30.3 28.0L29.8 29.6L29.3 28.0L28.7 29.6L28.2 28.0Z' fill='#ffe680'/><path d='M28.200000000000003 9.2h6.4M28.200000000000003 24.8h6.4' stroke='#4a3800' stroke-width='1.1' opacity='.55'/><path d='M29.352000000000004 21.84L32.168000000000006 11.28h1.2800000000000002L30.632000000000005 21.84Z' fill='#ffe680' opacity='.75'/><path d='M35.6 6L36.1 4.4L36.7 6.0L37.2 4.4L37.7 6.0L38.3 4.4L38.8 6.0L39.3 4.4L39.9 6.0L40.4 4.4L40.9 6.0L41.5 4.4L42.0 6.0V28L41.5 29.6L40.9 28.0L40.4 29.6L39.9 28.0L39.3 29.6L38.8 28.0L38.3 29.6L37.7 28.0L37.2 29.6L36.7 28.0L36.1 29.6L35.6 28.0Z' fill='#ffcb05'/><path d='M35.6 9.2h6.4M35.6 24.8h6.4' stroke='#4a3800' stroke-width='1.1' opacity='.55'/><path d='M36.752 21.84L39.568 11.28h1.2800000000000002L38.032000000000004 21.84Z' fill='#ffe680' opacity='.75'/><path d='M3 21h42l-2 20a3 3 0 0 1-3 2.6H8A3 3 0 0 1 5 41z' fill='#ffcb05'/><path d='M3 21h42' stroke='#4a3800' stroke-width='1.8'/><text x='24' y='38' font-size='14' font-weight='900' text-anchor='middle' fill='#4a3800' font-family='Arial,sans-serif'>36<\/text><\/svg>", "d18": "<svg viewBox='0 0 48 48' aria-hidden='true'><path d='M12.5 10L13.1 8.4L13.7 10.0L14.2 8.4L14.8 10.0L15.4 8.4L16.0 10.0L16.6 8.4L17.2 10.0L17.8 8.4L18.3 10.0L18.9 8.4L19.5 10.0V30L18.9 31.6L18.3 30.0L17.8 31.6L17.2 30.0L16.6 31.6L16.0 30.0L15.4 31.6L14.8 30.0L14.2 31.6L13.7 30.0L13.1 31.6L12.5 30.0Z' fill='#ffcb05'/><path d='M12.5 13.2h7M12.5 26.8h7' stroke='#4a3800' stroke-width='1.1' opacity='.55'/><path d='M13.76 24.4L16.84 14.8h1.4000000000000001L15.16 24.4Z' fill='#ffe680' opacity='.75'/><path d='M20.5 10L21.1 8.4L21.7 10.0L22.2 8.4L22.8 10.0L23.4 8.4L24.0 10.0L24.6 8.4L25.2 10.0L25.8 8.4L26.3 10.0L26.9 8.4L27.5 10.0V30L26.9 31.6L26.3 30.0L25.8 31.6L25.2 30.0L24.6 31.6L24.0 30.0L23.4 31.6L22.8 30.0L22.2 31.6L21.7 30.0L21.1 31.6L20.5 30.0Z' fill='#ffe680'/><path d='M20.5 13.2h7M20.5 26.8h7' stroke='#4a3800' stroke-width='1.1' opacity='.55'/><path d='M21.76 24.4L24.84 14.8h1.4000000000000001L23.16 24.4Z' fill='#ffe680' opacity='.75'/><path d='M28.5 10L29.1 8.4L29.7 10.0L30.2 8.4L30.8 10.0L31.4 8.4L32.0 10.0L32.6 8.4L33.2 10.0L33.8 8.4L34.3 10.0L34.9 8.4L35.5 10.0V30L34.9 31.6L34.3 30.0L33.8 31.6L33.2 30.0L32.6 31.6L32.0 30.0L31.4 31.6L30.8 30.0L30.2 31.6L29.7 30.0L29.1 31.6L28.5 30.0Z' fill='#ffcb05'/><path d='M28.5 13.2h7M28.5 26.8h7' stroke='#4a3800' stroke-width='1.1' opacity='.55'/><path d='M29.76 24.4L32.84 14.8h1.4000000000000001L31.16 24.4Z' fill='#ffe680' opacity='.75'/><path d='M8 23h32l-1.7 17.4a3 3 0 0 1-3 2.6H12.7a3 3 0 0 1-3-2.6z' fill='#ffcb05'/><path d='M8 23h32' stroke='#4a3800' stroke-width='1.8'/><text x='24' y='38.5' font-size='13' font-weight='900' text-anchor='middle' fill='#4a3800' font-family='Arial,sans-serif'>18<\/text><\/svg>", "center": "<svg viewBox='0 0 48 48' aria-hidden='true'><path d='M7 17h34v23a3 3 0 0 1-3 3H10a3 3 0 0 1-3-3z' fill='#ffcb05'/><path d='M5 9a3 3 0 0 1 3-3h32a3 3 0 0 1 3 3v9H5z' fill='#ffe680'/><path d='M5 18h38' stroke='#4a3800' stroke-width='1.6'/><path d='M24.0 22.0L26.2 27.4L32.1 27.9L27.6 31.7L29.0 37.4L24.0 34.3L19.0 37.4L20.4 31.7L15.9 27.9L21.8 27.4Z' fill='#4a3800'/><\/svg>", "upc": "<svg viewBox='0 0 48 48' aria-hidden='true'><path d='M6 15l9 8 9-14 9 14 9-8-3.6 21H9.6z' fill='#ffcb05'/><path d='M24 9l9 14 9-8-3.6 21H24z' fill='#ffe680' opacity='.55'/><rect x='9' y='37.5' width='30' height='5' rx='2' fill='#ffe680'/><circle cx='24' cy='29' r='3' fill='#4a3800'/><circle cx='15.5' cy='30' r='1.9' fill='#4a3800'/><circle cx='32.5' cy='30' r='1.9' fill='#4a3800'/><\/svg>", "koll": "<svg viewBox='0 0 48 48' aria-hidden='true'><rect x='5' y='6' width='38' height='37' rx='4' fill='#ffcb05'/><rect x='9.5' y='11' width='17' height='24' rx='2.5' fill='#4a3800'/><rect x='11.5' y='13' width='13' height='20' rx='1.5' fill='#ffe680'/><path d='M13 29l4-6 3 3.5 1.5-2 2 4.5z' fill='#4a3800'/><path d='M30.5 12.5L31.2 10.9L31.9 12.5L32.6 10.9L33.3 12.5L34.0 10.9L34.8 12.5L35.5 10.9L36.2 12.5L36.9 10.9L37.6 12.5L38.3 10.9L39.0 12.5V33.5L38.3 35.1L37.6 33.5L36.9 35.1L36.2 33.5L35.5 35.1L34.8 33.5L34.0 35.1L33.3 33.5L32.6 35.1L31.9 33.5L31.2 35.1L30.5 33.5Z' fill='#ffe680'/><path d='M30.5 15.7h8.5M30.5 30.3h8.5' stroke='#4a3800' stroke-width='1.1' opacity='.55'/><path d='M32.03 27.619999999999997L35.769999999999996 17.54h1.70000000000002L33.73 27.619999999999997Z' fill='#ffcb05' opacity='.75'/><path d='M10 39h28' stroke='#4a3800' stroke-width='2' stroke-linecap='round'/><\/svg>", "tin": "<svg viewBox='0 0 48 48' aria-hidden='true'><rect x='8' y='13' width='32' height='30' rx='5' fill='#ffcb05'/><rect x='6' y='6' width='36' height='11' rx='4.5' fill='#ffe680'/><path d='M8 18.5h32' stroke='#4a3800' stroke-width='1.5' opacity='.7'/><path d='M24.0 23.5L25.9 28.0L30.7 28.3L27.0 31.5L28.1 36.2L24.0 33.6L19.9 36.2L21.0 31.5L17.3 28.3L22.1 28.0Z' fill='#4a3800'/><\/svg>", "mini": "<svg viewBox='0 0 48 48' aria-hidden='true'><rect x='10' y='11' width='28' height='28' rx='7' fill='#ffcb05'/><rect x='14.5' y='15.5' width='19' height='19' rx='4' fill='#ffe680'/><rect x='19' y='7.5' width='10' height='5' rx='2' fill='#4a3800'/><path d='M26.049999999999997 18l-4.75 7.6h3.42l-1.52 5.699999999999999l5.699999999999999 -7.9799999999999995h-3.61l2.4699999999999998 -5.319999999999999z' fill='#4a3800'/><\/svg>", "blister": "<svg viewBox='0 0 48 48' aria-hidden='true'><rect x='7' y='5' width='34' height='38' rx='4' fill='#ffcb05'/><rect x='19' y='8' width='10' height='3.6' rx='1.8' fill='#4a3800'/><path d='M10.5 17L11.2 15.4L11.8 17.0L12.5 15.4L13.2 17.0L13.8 15.4L14.5 17.0L15.2 15.4L15.8 17.0L16.5 15.4L17.2 17.0L17.8 15.4L18.5 17.0V38L17.8 39.6L17.2 38.0L16.5 39.6L15.8 38.0L15.2 39.6L14.5 38.0L13.8 39.6L13.2 38.0L12.5 39.6L11.8 38.0L11.2 39.6L10.5 38.0Z' fill='#ffe680'/><path d='M10.5 20.2h8M10.5 34.8h8' stroke='#4a3800' stroke-width='1.1' opacity='.55'/><path d='M11.94 32.12L15.46 22.04h1.6L13.54 32.12Z' fill='#ffcb05' opacity='.75'/><path d='M20 17L20.7 15.4L21.3 17.0L22.0 15.4L22.7 17.0L23.3 15.4L24.0 17.0L24.7 15.4L25.3 17.0L26.0 15.4L26.7 17.0L27.3 15.4L28.0 17.0V38L27.3 39.6L26.7 38.0L26.0 39.6L25.3 38.0L24.7 39.6L24.0 38.0L23.3 39.6L22.7 38.0L22.0 39.6L21.3 38.0L20.7 39.6L20.0 38.0Z' fill='#ffe680'/><path d='M20 20.2h8M20 34.8h8' stroke='#4a3800' stroke-width='1.1' opacity='.55'/><path d='M21.44 32.12L24.96 22.04h1.6L23.04 32.12Z' fill='#ffcb05' opacity='.75'/><path d='M29.5 17L30.2 15.4L30.8 17.0L31.5 15.4L32.2 17.0L32.8 15.4L33.5 17.0L34.2 15.4L34.8 17.0L35.5 15.4L36.2 17.0L36.8 15.4L37.5 17.0V38L36.8 39.6L36.2 38.0L35.5 39.6L34.8 38.0L34.2 39.6L33.5 38.0L32.8 39.6L32.2 38.0L31.5 39.6L30.8 38.0L30.2 39.6L29.5 38.0Z' fill='#ffe680'/><path d='M29.5 20.2h8M29.5 34.8h8' stroke='#4a3800' stroke-width='1.1' opacity='.55'/><path d='M30.94 32.12L34.46 22.04h1.6L32.54 32.12Z' fill='#ffcb05' opacity='.75'/><\/svg>", "booster": "<svg viewBox='0 0 48 48' aria-hidden='true'><path d='M12 7L14.0 5.4L16.0 7.0L18.0 5.4L20.0 7.0L22.0 5.4L24.0 7.0L26.0 5.4L28.0 7.0L30.0 5.4L32.0 7.0L34.0 5.4L36.0 7.0V41L34.0 42.6L32.0 41.0L30.0 42.6L28.0 41.0L26.0 42.6L24.0 41.0L22.0 42.6L20.0 41.0L18.0 42.6L16.0 41.0L14.0 42.6L12.0 41.0Z' fill='#ffcb05'/><path d='M12 10.2h24M12 37.8h24' stroke='#4a3800' stroke-width='1.1' opacity='.55'/><path d='M16.32 31.48L26.88 15.16h4.8000000000001L21.12 31.48Z' fill='#ffe680' opacity='.75'/><\/svg>"};
+let K=null, kat=-1, sortiert='neu', menge=60;
+const geladen={};
 let was='trends', spanne='7', offen={};
-try{was=['termine','produkte'].find(x=>x==localStorage.getItem('markt'))||'trends';}catch(e){}
+try{was=['termine','produkte','guenstig'].find(x=>x==localStorage.getItem('markt'))||'trends';}catch(e){}
 function kurve(w,farbe){
   const a=Math.min(...w), b=Math.max(...w), n='http://www.w3.org/2000/svg';
   const s=document.createElementNS(n,'svg'), p=document.createElementNS(n,'polyline');
@@ -161,6 +187,91 @@ function trends(){
   });
   box.append(neu('p','','Cardmarket-Trend vom '+kurz(M.stand)+' im Vergleich zum '+kurz(x.von)+', alle Sprachen zusammen. Selten verkaufte Produkte fehlen, weil ihre Preise zu stark springen.'));
 }
+// Produktbild, bei Fehlern bleibt das gelbe Symbol der Produktart stehen
+const artVon=a=>({'Top-Trainer-Box':'ttb','Boosterbundle':'bundle','36er Display':'d36','18er Display':'d18','Pokémon-Center-Box':'center','Ultra-Premium-Kollektion':'upc','Tin-Box':'tin','Mini-Tin':'mini','Blister':'blister','Booster':'booster'}[a]||'koll');
+const TCG=(n,gr)=>'https://tcgplayer-cdn.tcgplayer.com/product/'+n+(gr?'_in_1000x1000.jpg':'_200w.jpg');
+function bild(quellen,art,klasse){
+  const b=neu('div',klasse);
+  b.innerHTML=SYM[art];b.setAttribute('aria-hidden','true');
+  if(quellen.length){
+    const i=neu('img');
+    let n=0;
+    i.alt='';i.loading='lazy';i.decoding='async';
+    i.onerror=()=>{if(++n<quellen.length) i.src=quellen[n];else{i.remove();if(b.fehlt) b.fehlt();}};
+    i.src=quellen[0];b.append(i);
+  }
+  return b;
+}
+function fotoFeld(box,p){
+  const f=p.f, art=artVon(p.a), b=bild(f?[TCG(f[0],1),TCG(f[0])]:[],art,'fo'+(f?'':' ohne'));
+  box.append(b);
+  if(!f) return;
+  const q=neu('div','fq'), t=neu('span','',f[2]?'Bild zeigt das 36er Display, englische Ausgabe':'Original-Produktbild, englische Ausgabe');
+  q.append(t);
+  if(f[1]){
+    const l=neu('a','','Deutsche Ausgabe ›');
+    l.href='https://www.pokemon.com/de/pokemon-sammelkartenspiel/Produktgalerie/'+f[1];l.target='_blank';l.rel='noopener';
+    q.append(l);
+  }
+  b.fehlt=()=>{b.classList.add('ohne');t.textContent='Das Bild ist gerade nicht erreichbar';};
+  box.append(q);
+}
+// --- Günstig: billigster deutscher Sofort-Kauf je Produktart ---
+let G=null, gAuf={};
+const ARTNAME={booster:'Booster',bundle:'Boosterbundle',ttb:'Top-Trainer-Box',d18:'18er Display',d36:'36er Display',blister:'Blister',mini:'Mini-Tin',tin:'Tin-Box',koll:'Kollektion',upc:'Ultra-Premium-Kollektion'};
+const eur=x=>euro(Math.round(x*100));
+const LAND={DE:'Deutschland',AT:'Österreich',FR:'Frankreich',IT:'Italien',ES:'Spanien',NL:'Niederlande',BE:'Belgien',PL:'Polen'};
+const porto=x=>x.v?'inkl. '+eur(x.v)+' Versand':'Versand gratis';
+const uhr=z=>new Date(z*1000).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr';
+function ladeGuenstig(){
+  return G||(G=fetch('guenstig.json?v='+BAUNR).then(a=>{if(!a.ok) throw 0;return a.json();}).then(j=>{j.l=j.sets.concat(j.extra);return G=j;}).catch(()=>{G=null;return null;}));
+}
+const angebotFuer=nr=>G&&G.l?G.l.find(x=>x.nr==nr):null;
+function angebot(x){
+  const l=neu('a','ang'), m=neu('div','m');
+  l.href=x.u;l.target='_blank';l.rel='noopener';
+  m.append(neu('small','','Günstigster auf Deutsch bei eBay'),neu('b','',eur(x.g)),neu('small','',porto(x)+' · aus '+(LAND[x.l]||'der EU')));
+  l.append(bild(x.f?[x.f]:[],x.k,'bi'),m,neu('span','pf','›'));
+  return l;
+}
+async function guenstig(){
+  const box=$('gl');
+  if(!G) box.replaceChildren(neu('p','','Angebote werden geladen …'));
+  const j=await ladeGuenstig();
+  if(was!='guenstig') return;
+  box.replaceChildren();
+  if(!j||!j.l.length){
+    box.append(neu('p','',j?'Gerade gibt es keine sicheren Angebote. In der nächsten Stunde wird neu geschaut.':'Die Angebote konnten nicht geladen werden. Bitte später nochmal öffnen.'));
+    return;
+  }
+  box.append(neu('p','','Der günstigste deutsche Sofort-Kauf bei eBay je Produktart, neu und mit Versand.'));
+  j.k.forEach(k=>{
+    const l=j.l.filter(x=>x.k==k).sort((a,b)=>a.g-b.g);
+    if(!l.length) return;
+    const kopf=neu('div','gk'), li=neu('div','li');
+    kopf.innerHTML=SYM[k];
+    kopf.append(neu('h2','',ARTNAME[k]));
+    l.slice(0,gAuf[k]?10:1).forEach((x,i)=>{
+      const z=neu('button',i?'':'top'), m=neu('div','m'), re=neu('div','re');
+      z.type='button';z.onclick=()=>oeffneNr(x,z);
+      m.append(neu('b','',x.n),neu('small','',(x.s?x.s+' · ':'')+porto(x)));
+      re.append(neu('b','',eur(x.g)));
+      if(x.b>1) re.append(neu('small','',eur(x.g/x.b)+' je Booster'));
+      z.append(bild(x.f?[x.f]:[],k,'bi'),m,re);
+      li.append(z);
+    });
+    if(l.length>1){
+      const b=neu('button','me',gAuf[k]?'Weniger anzeigen':l.length==2?'1 weiteres anzeigen':'Weitere '+Math.min(9,l.length-1)+' anzeigen');
+      b.type='button';b.onclick=()=>{gAuf[k]=!gAuf[k];guenstig();};
+      li.append(b);
+    }
+    box.append(kopf,li);
+  });
+  box.append(neu('p','','Booster, Bundles, Boxen und Displays von '+uhr(j.zeit)+', der Rest von '+uhr(j.jetzt)+'. Verglichen werden die Sets ab Juni 2023. Tins, Blister und Kollektionen kommen aus deiner Amazon-Liste. Es zählen nur Angebote, bei denen Set, Sprache und Zustand klar sind.'));
+}
+function oeffneNr(x,knopf){
+  oeffne([x.nr,x.n,0,Math.round(x.g*100),'',x.b],knopf,ARTNAME[x.k]);
+}
 function zeigProdukt(nr,sp){
   const p=M.p[nr], box=$('di');
   // Zeiträume, für die es bei diesem Produkt genug Preise gibt
@@ -170,10 +281,13 @@ function zeigProdukt(nr,sp){
   const farbe=proz<0?'var(--dro)':'var(--dgr)';
   $('dn').textContent=p.n;$('da').textContent=p.a+(p.e?' · Set von '+p.e:'');
   box.replaceChildren();
+  fotoFeld(box,p);
+  const a1=angebotFuer(nr);
+  if(a1) box.append(angebot(a1));
   const pr=neu('div','pr');
   pr.append(neu('strong','',euro(p.c)));
   if(sp) pr.append(neu('b',proz<0?'minus':'plus',prozent(proz)));
-  box.append(pr,neu('div','un',sp?'Cardmarket-Trend, seit '+kurz(w[0][0]):'Cardmarket-Trend vom '+kurz(M.stand)+'. Einen Verlauf gibt es noch nicht.'));
+  if(p.c) box.append(pr,neu('div','un',sp?'Cardmarket-Trend, seit '+kurz(w[0][0]):'Cardmarket-Trend vom '+kurz(M.stand)+'. Einen Verlauf gibt es noch nicht.'));
   if(sp){
   const ch=neu('div','kv'), n='http://www.w3.org/2000/svg', s=document.createElementNS(n,'svg');
   s.setAttribute('viewBox','0 0 340 120');s.setAttribute('role','img');s.setAttribute('aria-label','Preisverlauf von '+euro(z[0])+' auf '+euro(p.c));
@@ -215,8 +329,7 @@ function zeigProdukt(nr,sp){
 $('dx').onclick=()=>$('dp').close();
 $('dp').onclick=e=>{if(e.target==$('dp')) $('dp').close();};
 // --- Katalog: alle Produkte nach Kategorien, wird erst beim Öffnen geladen ---
-const SYM={"ttb": "<svg viewBox='0 0 48 48' aria-hidden='true'><path d='M7 17h34v23a3 3 0 0 1-3 3H10a3 3 0 0 1-3-3z' fill='#ffcb05'/><path d='M5 9a3 3 0 0 1 3-3h32a3 3 0 0 1 3 3v9H5z' fill='#ffe680'/><path d='M5 18h38' stroke='#4a3800' stroke-width='1.6'/><path d='M27.05 20.5l-6.75 10.8h4.86l-2.16 8.100000000000001l8.100000000000001 -11.340000000000002h-5.13l3.5100000000000002 -7.56z' fill='#4a3800'/><\/svg>", "bundle": "<svg viewBox='0 0 48 48' aria-hidden='true'><g transform='rotate(-13 24 44)'><path d='M8 11L9.3 9.4L10.7 11.0L12.0 9.4L13.3 11.0L14.7 9.4L16.0 11.0L17.3 9.4L18.7 11.0L20.0 9.4L21.3 11.0L22.7 9.4L24.0 11.0V39L22.7 40.6L21.3 39.0L20.0 40.6L18.7 39.0L17.3 40.6L16.0 39.0L14.7 40.6L13.3 39.0L12.0 40.6L10.7 39.0L9.3 40.6L8.0 39.0Z' fill='#ffe680'/><path d='M8 14.2h16M8 35.8h16' stroke='#4a3800' stroke-width='1.1' opacity='.55'/><path d='M10.879999999999999 31.16L17.92 17.72h3.2L14.08 31.16Z' fill='#ffcb05' opacity='.75'/><\/g><g transform='rotate(13 24 44)'><path d='M24 11L25.3 9.4L26.7 11.0L28.0 9.4L29.3 11.0L30.7 9.4L32.0 11.0L33.3 9.4L34.7 11.0L36.0 9.4L37.3 11.0L38.7 9.4L40.0 11.0V39L38.7 40.6L37.3 39.0L36.0 40.6L34.7 39.0L33.3 40.6L32.0 39.0L30.7 40.6L29.3 39.0L28.0 40.6L26.7 39.0L25.3 40.6L24.0 39.0Z' fill='#ffe680'/><path d='M24 14.2h16M24 35.8h16' stroke='#4a3800' stroke-width='1.1' opacity='.55'/><path d='M26.88 31.16L33.92 17.72h3.2L30.08 31.16Z' fill='#ffcb05' opacity='.75'/><\/g><rect x='14' y='7' width='20' height='36' style='fill:var(--dka)' rx='1'/><path d='M15.5 8.5L16.9 6.9L18.3 8.5L19.8 6.9L21.2 8.5L22.6 6.9L24.0 8.5L25.4 6.9L26.8 8.5L28.2 6.9L29.7 8.5L31.1 6.9L32.5 8.5V40.5L31.1 42.1L29.7 40.5L28.2 42.1L26.8 40.5L25.4 42.1L24.0 40.5L22.6 42.1L21.2 40.5L19.8 42.1L18.3 40.5L16.9 42.1L15.5 40.5Z' fill='#ffcb05'/><path d='M15.5 11.7h17M15.5 37.3h17' stroke='#4a3800' stroke-width='1.1' opacity='.55'/><path d='M18.56 31.54L26.04 16.18h3.4000000000000004L21.96 31.54Z' fill='#ffe680' opacity='.75'/><\/svg>", "d36": "<svg viewBox='0 0 48 48' aria-hidden='true'><path d='M6.0 6L6.5 4.4L7.1 6.0L7.6 4.4L8.1 6.0L8.7 4.4L9.2 6.0L9.7 4.4L10.3 6.0L10.8 4.4L11.3 6.0L11.9 4.4L12.4 6.0V28L11.9 29.6L11.3 28.0L10.8 29.6L10.3 28.0L9.7 29.6L9.2 28.0L8.7 29.6L8.1 28.0L7.6 29.6L7.1 28.0L6.5 29.6L6.0 28.0Z' fill='#ffcb05'/><path d='M6.0 9.2h6.4M6.0 24.8h6.4' stroke='#4a3800' stroke-width='1.1' opacity='.55'/><path d='M7.152 21.84L9.968 11.28h1.2800000000000002L8.432 21.84Z' fill='#ffe680' opacity='.75'/><path d='M13.4 6L13.9 4.4L14.5 6.0L15.0 4.4L15.5 6.0L16.1 4.4L16.6 6.0L17.1 4.4L17.7 6.0L18.2 4.4L18.7 6.0L19.3 4.4L19.8 6.0V28L19.3 29.6L18.7 28.0L18.2 29.6L17.7 28.0L17.1 29.6L16.6 28.0L16.1 29.6L15.5 28.0L15.0 29.6L14.5 28.0L13.9 29.6L13.4 28.0Z' fill='#ffe680'/><path d='M13.4 9.2h6.4M13.4 24.8h6.4' stroke='#4a3800' stroke-width='1.1' opacity='.55'/><path d='M14.552 21.84L17.368000000000002 11.28h1.2800000000000002L15.832 21.84Z' fill='#ffe680' opacity='.75'/><path d='M20.8 6L21.3 4.4L21.9 6.0L22.4 4.4L22.9 6.0L23.5 4.4L24.0 6.0L24.5 4.4L25.1 6.0L25.6 4.4L26.1 6.0L26.7 4.4L27.2 6.0V28L26.7 29.6L26.1 28.0L25.6 29.6L25.1 28.0L24.5 29.6L24.0 28.0L23.5 29.6L22.9 28.0L22.4 29.6L21.9 28.0L21.3 29.6L20.8 28.0Z' fill='#ffcb05'/><path d='M20.8 9.2h6.4M20.8 24.8h6.4' stroke='#4a3800' stroke-width='1.1' opacity='.55'/><path d='M21.952 21.84L24.768 11.28h1.2800000000000002L23.232 21.84Z' fill='#ffe680' opacity='.75'/><path d='M28.200000000000003 6L28.7 4.4L29.3 6.0L29.8 4.4L30.3 6.0L30.9 4.4L31.4 6.0L31.9 4.4L32.5 6.0L33.0 4.4L33.5 6.0L34.1 4.4L34.6 6.0V28L34.1 29.6L33.5 28.0L33.0 29.6L32.5 28.0L31.9 29.6L31.4 28.0L30.9 29.6L30.3 28.0L29.8 29.6L29.3 28.0L28.7 29.6L28.2 28.0Z' fill='#ffe680'/><path d='M28.200000000000003 9.2h6.4M28.200000000000003 24.8h6.4' stroke='#4a3800' stroke-width='1.1' opacity='.55'/><path d='M29.352000000000004 21.84L32.168000000000006 11.28h1.2800000000000002L30.632000000000005 21.84Z' fill='#ffe680' opacity='.75'/><path d='M35.6 6L36.1 4.4L36.7 6.0L37.2 4.4L37.7 6.0L38.3 4.4L38.8 6.0L39.3 4.4L39.9 6.0L40.4 4.4L40.9 6.0L41.5 4.4L42.0 6.0V28L41.5 29.6L40.9 28.0L40.4 29.6L39.9 28.0L39.3 29.6L38.8 28.0L38.3 29.6L37.7 28.0L37.2 29.6L36.7 28.0L36.1 29.6L35.6 28.0Z' fill='#ffcb05'/><path d='M35.6 9.2h6.4M35.6 24.8h6.4' stroke='#4a3800' stroke-width='1.1' opacity='.55'/><path d='M36.752 21.84L39.568 11.28h1.2800000000000002L38.032000000000004 21.84Z' fill='#ffe680' opacity='.75'/><path d='M3 21h42l-2 20a3 3 0 0 1-3 2.6H8A3 3 0 0 1 5 41z' fill='#ffcb05'/><path d='M3 21h42' stroke='#4a3800' stroke-width='1.8'/><text x='24' y='38' font-size='14' font-weight='900' text-anchor='middle' fill='#4a3800' font-family='Arial,sans-serif'>36<\/text><\/svg>", "d18": "<svg viewBox='0 0 48 48' aria-hidden='true'><path d='M12.5 10L13.1 8.4L13.7 10.0L14.2 8.4L14.8 10.0L15.4 8.4L16.0 10.0L16.6 8.4L17.2 10.0L17.8 8.4L18.3 10.0L18.9 8.4L19.5 10.0V30L18.9 31.6L18.3 30.0L17.8 31.6L17.2 30.0L16.6 31.6L16.0 30.0L15.4 31.6L14.8 30.0L14.2 31.6L13.7 30.0L13.1 31.6L12.5 30.0Z' fill='#ffcb05'/><path d='M12.5 13.2h7M12.5 26.8h7' stroke='#4a3800' stroke-width='1.1' opacity='.55'/><path d='M13.76 24.4L16.84 14.8h1.4000000000000001L15.16 24.4Z' fill='#ffe680' opacity='.75'/><path d='M20.5 10L21.1 8.4L21.7 10.0L22.2 8.4L22.8 10.0L23.4 8.4L24.0 10.0L24.6 8.4L25.2 10.0L25.8 8.4L26.3 10.0L26.9 8.4L27.5 10.0V30L26.9 31.6L26.3 30.0L25.8 31.6L25.2 30.0L24.6 31.6L24.0 30.0L23.4 31.6L22.8 30.0L22.2 31.6L21.7 30.0L21.1 31.6L20.5 30.0Z' fill='#ffe680'/><path d='M20.5 13.2h7M20.5 26.8h7' stroke='#4a3800' stroke-width='1.1' opacity='.55'/><path d='M21.76 24.4L24.84 14.8h1.4000000000000001L23.16 24.4Z' fill='#ffe680' opacity='.75'/><path d='M28.5 10L29.1 8.4L29.7 10.0L30.2 8.4L30.8 10.0L31.4 8.4L32.0 10.0L32.6 8.4L33.2 10.0L33.8 8.4L34.3 10.0L34.9 8.4L35.5 10.0V30L34.9 31.6L34.3 30.0L33.8 31.6L33.2 30.0L32.6 31.6L32.0 30.0L31.4 31.6L30.8 30.0L30.2 31.6L29.7 30.0L29.1 31.6L28.5 30.0Z' fill='#ffcb05'/><path d='M28.5 13.2h7M28.5 26.8h7' stroke='#4a3800' stroke-width='1.1' opacity='.55'/><path d='M29.76 24.4L32.84 14.8h1.4000000000000001L31.16 24.4Z' fill='#ffe680' opacity='.75'/><path d='M8 23h32l-1.7 17.4a3 3 0 0 1-3 2.6H12.7a3 3 0 0 1-3-2.6z' fill='#ffcb05'/><path d='M8 23h32' stroke='#4a3800' stroke-width='1.8'/><text x='24' y='38.5' font-size='13' font-weight='900' text-anchor='middle' fill='#4a3800' font-family='Arial,sans-serif'>18<\/text><\/svg>", "center": "<svg viewBox='0 0 48 48' aria-hidden='true'><path d='M7 17h34v23a3 3 0 0 1-3 3H10a3 3 0 0 1-3-3z' fill='#ffcb05'/><path d='M5 9a3 3 0 0 1 3-3h32a3 3 0 0 1 3 3v9H5z' fill='#ffe680'/><path d='M5 18h38' stroke='#4a3800' stroke-width='1.6'/><path d='M24.0 22.0L26.2 27.4L32.1 27.9L27.6 31.7L29.0 37.4L24.0 34.3L19.0 37.4L20.4 31.7L15.9 27.9L21.8 27.4Z' fill='#4a3800'/><\/svg>", "upc": "<svg viewBox='0 0 48 48' aria-hidden='true'><path d='M6 15l9 8 9-14 9 14 9-8-3.6 21H9.6z' fill='#ffcb05'/><path d='M24 9l9 14 9-8-3.6 21H24z' fill='#ffe680' opacity='.55'/><rect x='9' y='37.5' width='30' height='5' rx='2' fill='#ffe680'/><circle cx='24' cy='29' r='3' fill='#4a3800'/><circle cx='15.5' cy='30' r='1.9' fill='#4a3800'/><circle cx='32.5' cy='30' r='1.9' fill='#4a3800'/><\/svg>", "koll": "<svg viewBox='0 0 48 48' aria-hidden='true'><rect x='5' y='6' width='38' height='37' rx='4' fill='#ffcb05'/><rect x='9.5' y='11' width='17' height='24' rx='2.5' fill='#4a3800'/><rect x='11.5' y='13' width='13' height='20' rx='1.5' fill='#ffe680'/><path d='M13 29l4-6 3 3.5 1.5-2 2 4.5z' fill='#4a3800'/><path d='M30.5 12.5L31.2 10.9L31.9 12.5L32.6 10.9L33.3 12.5L34.0 10.9L34.8 12.5L35.5 10.9L36.2 12.5L36.9 10.9L37.6 12.5L38.3 10.9L39.0 12.5V33.5L38.3 35.1L37.6 33.5L36.9 35.1L36.2 33.5L35.5 35.1L34.8 33.5L34.0 35.1L33.3 33.5L32.6 35.1L31.9 33.5L31.2 35.1L30.5 33.5Z' fill='#ffe680'/><path d='M30.5 15.7h8.5M30.5 30.3h8.5' stroke='#4a3800' stroke-width='1.1' opacity='.55'/><path d='M32.03 27.619999999999997L35.769999999999996 17.54h1.70000000000002L33.73 27.619999999999997Z' fill='#ffcb05' opacity='.75'/><path d='M10 39h28' stroke='#4a3800' stroke-width='2' stroke-linecap='round'/><\/svg>", "tin": "<svg viewBox='0 0 48 48' aria-hidden='true'><rect x='8' y='13' width='32' height='30' rx='5' fill='#ffcb05'/><rect x='6' y='6' width='36' height='11' rx='4.5' fill='#ffe680'/><path d='M8 18.5h32' stroke='#4a3800' stroke-width='1.5' opacity='.7'/><path d='M24.0 23.5L25.9 28.0L30.7 28.3L27.0 31.5L28.1 36.2L24.0 33.6L19.9 36.2L21.0 31.5L17.3 28.3L22.1 28.0Z' fill='#4a3800'/><\/svg>", "mini": "<svg viewBox='0 0 48 48' aria-hidden='true'><rect x='10' y='11' width='28' height='28' rx='7' fill='#ffcb05'/><rect x='14.5' y='15.5' width='19' height='19' rx='4' fill='#ffe680'/><rect x='19' y='7.5' width='10' height='5' rx='2' fill='#4a3800'/><path d='M26.049999999999997 18l-4.75 7.6h3.42l-1.52 5.699999999999999l5.699999999999999 -7.9799999999999995h-3.61l2.4699999999999998 -5.319999999999999z' fill='#4a3800'/><\/svg>", "blister": "<svg viewBox='0 0 48 48' aria-hidden='true'><rect x='7' y='5' width='34' height='38' rx='4' fill='#ffcb05'/><rect x='19' y='8' width='10' height='3.6' rx='1.8' fill='#4a3800'/><path d='M10.5 17L11.2 15.4L11.8 17.0L12.5 15.4L13.2 17.0L13.8 15.4L14.5 17.0L15.2 15.4L15.8 17.0L16.5 15.4L17.2 17.0L17.8 15.4L18.5 17.0V38L17.8 39.6L17.2 38.0L16.5 39.6L15.8 38.0L15.2 39.6L14.5 38.0L13.8 39.6L13.2 38.0L12.5 39.6L11.8 38.0L11.2 39.6L10.5 38.0Z' fill='#ffe680'/><path d='M10.5 20.2h8M10.5 34.8h8' stroke='#4a3800' stroke-width='1.1' opacity='.55'/><path d='M11.94 32.12L15.46 22.04h1.6L13.54 32.12Z' fill='#ffcb05' opacity='.75'/><path d='M20 17L20.7 15.4L21.3 17.0L22.0 15.4L22.7 17.0L23.3 15.4L24.0 17.0L24.7 15.4L25.3 17.0L26.0 15.4L26.7 17.0L27.3 15.4L28.0 17.0V38L27.3 39.6L26.7 38.0L26.0 39.6L25.3 38.0L24.7 39.6L24.0 38.0L23.3 39.6L22.7 38.0L22.0 39.6L21.3 38.0L20.7 39.6L20.0 38.0Z' fill='#ffe680'/><path d='M20 20.2h8M20 34.8h8' stroke='#4a3800' stroke-width='1.1' opacity='.55'/><path d='M21.44 32.12L24.96 22.04h1.6L23.04 32.12Z' fill='#ffcb05' opacity='.75'/><path d='M29.5 17L30.2 15.4L30.8 17.0L31.5 15.4L32.2 17.0L32.8 15.4L33.5 17.0L34.2 15.4L34.8 17.0L35.5 15.4L36.2 17.0L36.8 15.4L37.5 17.0V38L36.8 39.6L36.2 38.0L35.5 39.6L34.8 38.0L34.2 39.6L33.5 38.0L32.8 39.6L32.2 38.0L31.5 39.6L30.8 38.0L30.2 39.6L29.5 38.0Z' fill='#ffe680'/><path d='M29.5 20.2h8M29.5 34.8h8' stroke='#4a3800' stroke-width='1.1' opacity='.55'/><path d='M30.94 32.12L34.46 22.04h1.6L32.54 32.12Z' fill='#ffcb05' opacity='.75'/><\/svg>", "booster": "<svg viewBox='0 0 48 48' aria-hidden='true'><path d='M12 7L14.0 5.4L16.0 7.0L18.0 5.4L20.0 7.0L22.0 5.4L24.0 7.0L26.0 5.4L28.0 7.0L30.0 5.4L32.0 7.0L34.0 5.4L36.0 7.0V41L34.0 42.6L32.0 41.0L30.0 42.6L28.0 41.0L26.0 42.6L24.0 41.0L22.0 42.6L20.0 41.0L18.0 42.6L16.0 41.0L14.0 42.6L12.0 41.0Z' fill='#ffcb05'/><path d='M12 10.2h24M12 37.8h24' stroke='#4a3800' stroke-width='1.1' opacity='.55'/><path d='M16.32 31.48L26.88 15.16h4.8000000000001L21.12 31.48Z' fill='#ffe680' opacity='.75'/><\/svg>"};
-let K=null, kat=-1, sortiert='neu', menge=60;
+
 const ohne=t=>t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ß/g,'ss').replace(/['’]/g,'').replace(/([aou])e/g,'$1').replace(/[^a-z0-9]+/g,' ').trim();
 const EXTRA={ttb:'ttb etb elite trainer box top trainer box',bundle:'booster bundle boosterbundle',d36:'36er display booster box',d18:'18er display booster box',center:'pokemon center box ttb etb elite trainer',upc:'upc ultra premium kollektion collection',koll:'kollektion collection box',tin:'tin box tinbox',mini:'mini tin minitin',blister:'blister',booster:'booster einzeln pack'};
 async function ladeKatalog(){
@@ -282,7 +395,7 @@ async function katalog(){
     if(klein) m.append(neu('small','',klein));
     re.append(neu('b','',euro(p[3])));
     if(p[5]>1) re.append(neu('small','',euro(p[3]/p[5])+' je Booster'));
-    z.append(m,re,neu('span','pf','›'));
+    z.append(bild(p[8]?[TCG(p[8])]:[],K.s[p[2]],'bi'),m,re);
     li.append(z);
   });
   if(l.length>menge){
@@ -292,21 +405,20 @@ async function katalog(){
   }
   box.append(li);
 }
-const geladen={};
-async function oeffne(p,knopf){
+async function oeffne(p,knopf,artname){
   const nr=p[0], teil=nr%20;
   if(!M.p[nr]){
     knopf.setAttribute('aria-busy','true');knopf.style.opacity=.5;
     try{
       geladen[teil]=geladen[teil]||fetch('kurven/'+teil+'.json?v='+BAUNR).then(a=>{if(!a.ok) throw 0;return a.json();});
       const x=(await geladen[teil])[nr];
-      if(x){x.mit=['ttb','bundle','d36','d18','center','booster'].includes(K.s[p[2]])?1:0;M.p[nr]=x;}
+      if(x){x.mit=['Top-Trainer-Box','Boosterbundle','36er Display','18er Display','Pokémon-Center-Box','Booster'].includes(x.a)?1:0;M.p[nr]=x;}
     }catch(e){delete geladen[teil];}
     knopf.removeAttribute('aria-busy');knopf.style.opacity='';
   }
   // ohne Verbindung wenigstens Name und Preis zeigen
   const da=!!M.p[nr];
-  if(!da) M.p[nr]={n:p[1],a:K.a[p[2]],c:p[3],k:[],i:[],b:p[5],e:''};
+  if(!da) M.p[nr]={n:p[1],a:artname||K.a[p[2]],c:artname?0:p[3],k:[],i:[],b:p[5],e:''};
   zeigProdukt(nr,'30');
   if(!da) delete M.p[nr];
 }
@@ -353,8 +465,9 @@ function termine(){
   if(M.tstand) box.append(neu('p','','Termine zuletzt geprüft am '+kurz(M.tstand)+'. Die Glocke trägt den Termin in deinen Kalender ein, mit Erinnerung am Tag davor.'));
 }
 function zeig(){
-  $('trends').hidden=was!='trends';$('termine').hidden=was!='termine';$('produkte').hidden=was!='produkte';
+  $('trends').hidden=was!='trends';$('termine').hidden=was!='termine';$('produkte').hidden=was!='produkte';$('guenstig').hidden=was!='guenstig';
   if(was=='produkte') katalog();
+  if(was=='guenstig') guenstig();else ladeGuenstig();
   document.querySelectorAll('#w button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.w==was));
 }
 $('w').onclick=e=>{const w=e.target.dataset.w;if(!w) return;was=w;try{localStorage.setItem('markt',w)}catch(e){}zeig();};

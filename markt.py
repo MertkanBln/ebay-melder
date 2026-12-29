@@ -4,6 +4,7 @@ import re
 import time
 from datetime import date, datetime, timedelta, timezone
 
+import bilder
 import katalog
 from produktinfo import deutsch, info
 
@@ -91,12 +92,13 @@ def trends(preise, tage, spanne):
             "ab": [x for x in liste if x[1] < 0][:10], "von": start}
 
 
-def produkte(preise, tage, listen):
+def produkte(preise, tage, listen, fotos):
     """Name, Kurve, UVP und Inhalt für alle Produkte, die in den Listen stehen"""
     noetig = {n for x in listen.values() if x for k in ("auf", "ab") for n, _ in x[k]}
     wahl, wert = auswahl(preise["p"]), {p[0]: p[2] for p in preise["p"]}
     return {n: {"n": deutsch(wahl[n][0]), "a": wahl[n][1], "c": wert[n],
-                "k": [w.get(str(n)) for w in tage.values()], **info(*wahl[n])} for n in noetig}
+                "k": [w.get(str(n)) for w in tage.values()],
+                **({"f": fotos[n]} if n in fotos else {}), **info(*wahl[n])} for n in noetig}
 
 
 def termine():
@@ -159,11 +161,16 @@ def baue(preise, abruf, seite, text, falten):
             json.dump(tage, f, separators=(",", ":"))
         if preise and tage:
             listen = {str(n): trends(preise, tage, n) for n in SPANNEN}
-            ergebnis["p"] = produkte(preise, tage, listen)
+            try:
+                fotos = bilder.lade(preise, katalog.einteilen(preise["p"]), abruf, seite)
+            except Exception as fehler:  # ohne Bilder zeigt die Seite die gelben Symbole
+                print("Bilder übersprungen:", repr(fehler))
+                fotos = {}
+            ergebnis["p"] = produkte(preise, tage, listen, fotos)
             ergebnis["tage"] = list(tage)
             ergebnis["trends"] = listen
             ergebnis["von"] = {str(n): vergleichstag(preise, tage, n) for n in SPANNEN}
-            katalog.baue(preise, tage)
+            katalog.baue(preise, tage, fotos)
     except Exception as fehler:
         print("Trends übersprungen:", repr(fehler))
     try:

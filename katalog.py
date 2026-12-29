@@ -23,6 +23,7 @@ FERN = re.compile(r"Japan|\bJP\b|Chinese|Korean|^CS|Indonesian|Thai|Taiwan|Speci
                   r"Starter Set|Terastal|Pokémon Card\b|Gift Box|Special Box|\bDX\b|Tokyo|Osaka|Fukuoka|Kanazawa")
 WESTLICH = re.compile(r"Elite Trainer Box|3-Pack Blister|Booster Bundle|Mini Tins?: | Theme Deck|"
                       r"Build & Battle|Checklane|Neo Revelation Booster|Legendary Treasures Booster")
+SONSTIGES = {5798, 6231}  # Sammelboxen ohne festes Set (Schwert & Schild, Mega-Entwicklung)
 with open("pokemon_namen.json", encoding="utf-8") as datei:
     POKEMON = json.load(datei)
 FORMEN = {"Galarian": "Galar-", "Alolan": "Alola-", "Paldean": "Paldea-", "Hisuian": "Hisui-",
@@ -54,6 +55,7 @@ UEBERSETZT = re.compile("(" + "|".join(
 def einteilen(liste):
     """{Produktnummer: Kategorie} für alles, was es bei uns zu kaufen gibt"""
     westen = {p[5] for p in liste if WESTLICH.search(p[1]) and not FERN.search(p[1])}
+    westen |= SONSTIGES
     ergebnis = {}
     for p in liste:
         name, art = p[1], p[4]
@@ -139,8 +141,8 @@ def beschreibe(name, kat):
     return deutsch, wann, info
 
 
-def baue(preise, tage, ordner="_site/"):
-    """Schreibt katalog.json (Liste) und kurven/0-19.json (Verlauf und Infos)"""
+def baue(preise, tage, bilder, ordner="_site/"):
+    """Schreibt katalog.json (Liste) und kurven/0-19.json (Verlauf, Infos und Bild)"""
     arten = einteilen(preise["p"])
     schluessel = list(KATEGORIEN)
     liste, teile = [], [{} for _ in range(20)]
@@ -156,9 +158,11 @@ def baue(preise, tage, ordner="_site/"):
         name, wann, info = beschreibe(p[1], kat)
         liste.append([p[0], name, schluessel.index(kat), p[2], wann, info.get("b", 0), p[1],
                       wann or (anker[bisect.bisect(nummern, p[0]) - 1][1]
-                               if nummern and p[0] >= nummern[0] else "")])
+                               if nummern and p[0] >= nummern[0] else ""),
+                      (bilder.get(p[0]) or [0])[0]])
         teile[p[0] % 20][p[0]] = {"n": name, "a": KATEGORIEN[kat][1], "c": p[2],
-                                  "k": [w.get(str(p[0])) for w in tage.values()], **info}
+                                  "k": [w.get(str(p[0])) for w in tage.values()],
+                                  **({"f": bilder[p[0]]} if p[0] in bilder else {}), **info}
     with open(ordner + "katalog.json", "w", encoding="utf-8") as f:
         json.dump({"k": [KATEGORIEN[k][0] for k in schluessel], "s": schluessel,
                    "a": [KATEGORIEN[k][1] for k in schluessel], "p": liste},

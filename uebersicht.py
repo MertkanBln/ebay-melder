@@ -3,7 +3,9 @@ import urllib.error, urllib.parse, urllib.request
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
+import guenstig
 import markt
+import tippfehler as tipp
 from vergleich import vergleiche
 from gemeinsam import (AMAZON, TIPP_ALLGEMEIN, TIPP_NAME, TIPP_WORTE, berichtigt, cm_produkt,
                        ist_deal, namen_liste, tippfehler)
@@ -120,7 +122,10 @@ for name, begriff, worte in auftraege:
         print("Tippfehler-Suche übersprungen:", fehler)
         continue
     for a in treffer:
-        a["_richtig"] = berichtigt(a["title"], worte)
+        if not berichtigt(a["title"], worte):
+            continue
+        a["_fehler"] = tipp.fehler(a["title"], worte)
+        a["_richtig"] = tipp.verbessert(a["title"], a["_fehler"])
         if a["_richtig"] and a["itemId"] not in schon_da:
             schon_da.add(a["itemId"])
             gruppen.setdefault(name, {})[a["itemId"]] = a
@@ -312,6 +317,14 @@ white-space:nowrap}
 .feuer,.tipp{background:#d8402f;color:#fffffe;font-size:11px;font-weight:800;
 padding:5px 8px;border-radius:99px}
 .tipp{background:#6b4fd0}
+.tipp.klein{background:#56678a}
+.k a .fe{margin:8px 0 2px;padding:7px 9px;border-left:3px solid #56678a;border-radius:9px;background:#0e1117;font-size:13px;line-height:1.5;overflow-wrap:anywhere;color:#a2abc0}
+.k a .fe.gross{border-color:#8f6bff}
+.fe s{color:#ff8a80}
+.fe b{color:#7fd6a8}
+.fw{display:flex;gap:7px;overflow-x:auto;margin:0 0 12px;scrollbar-width:none}
+.fw button{flex:none;min-height:42px;padding:0 13px;border:1px solid #2a3040;border-radius:99px;background:#171b25;color:#c9d0e0;font-size:14px;font-weight:600}
+.fw button[aria-pressed=true]{border-color:#ffcb05;background:#ffcb05;color:#111;font-weight:800}
 .best{background:#ffcb05;color:#111;
 font-size:11px;font-weight:800;padding:5px 8px;border-radius:99px}
 input,select{width:100%;box-sizing:border-box;padding:12px;margin-bottom:8px;
@@ -469,7 +482,7 @@ const q=document.getElementById('q');
 const s={value:'neu'}; // Sortierung
 const wahl={sp:'',la:''};  // Sprache und Land
 var gebaut;
-let g='alle', art='alle';
+let g='alle', art='alle', fehlerWahl='';
 const el=id=>document.getElementById(id);
 let herz=[];
 try{herz=JSON.parse(localStorage.getItem('herz')||'[]')}catch(e){}
@@ -480,6 +493,7 @@ function passt(k){
   if(art=='herz'&&!herz.includes(d.id)) return false;
   if((art=='sofort'||art=='auktion')&&d.a!=art) return false;
   if(s.value=='bald'&&(!d.e||Date.parse(d.e)<Date.now())) return false;
+  if(fehlerWahl&&d.f&&d.f!=fehlerWahl&&k.parentNode.previousElementSibling&&k.parentNode.previousElementSibling.id=='fw') return false;
   if(wahl.sp&&!d.s.split(' ').includes(wahl.sp)) return false;
   if(wahl.la&&!wahl.la.split(' ').includes(d.l)) return false;
   if(von!==null&&+d.p<von||bis!==null&&+d.p>bis) return false;
@@ -504,8 +518,9 @@ function zeigen(){
 }
 function sortieren(){
   document.querySelectorAll('.gitter').forEach(box=>{
+    const tipps=box.previousElementSibling&&box.previousElementSibling.id=='fw';  // große Fehler zuerst
     [...box.children].sort((x,y)=>{
-      if(s.value=='neu') return y.dataset.d.localeCompare(x.dataset.d);
+      if(s.value=='neu') return (tipps?(y.dataset.f=='gross')-(x.dataset.f=='gross'):0)||y.dataset.d.localeCompare(x.dataset.d);
       if(s.value=='bald') return (x.dataset.e||'9').localeCompare(y.dataset.e||'9');
       if(s.value=='cm') return (y.dataset.c||-9)-(x.dataset.c||-9);
       if(s.value=='billig') return x.dataset.p-y.dataset.p;
@@ -513,6 +528,13 @@ function sortieren(){
     }).forEach(k=>box.appendChild(k));
   });
 }
+if(document.getElementById('fw')) document.getElementById('fw').onclick=e=>{
+  const v=e.target.dataset.v;
+  if(v===undefined) return;
+  fehlerWahl=v;
+  document.querySelectorAll('#fw button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v==v));
+  zeigen();
+};
 function herzen(){
   document.querySelectorAll('.hz').forEach(b=>{
     const id=b.parentNode.dataset.id, da=herz.includes(id);
@@ -962,26 +984,33 @@ def zeitpunkt(wort, datum, klasse):
 AUSBLENDEN = lade_wert("AUSBLENDEN", [])
 
 
+def suche_guenstig(begriff, ab, start):
+    """Neue Sofort-Käufe, billigste zuerst (Preis mit Versand)"""
+    return abruf(BASIS + urllib.parse.urlencode({
+        "q": begriff, "sort": "price", "limit": 200, "offset": start,
+        "filter": f"price:[{ab}..5000],priceCurrency:EUR,"
+                  "buyingOptions:{FIXED_PRICE},conditions:{NEW}",
+    }), kopf=KOPF)
+
+
+VERGLEICH = [], {}  # Amazon-Zeilen und ihre eBay-Angebote, auch für den Reiter Markt
+
+
 def ebay_vergleich(seite):
     """Günstigster deutscher Sofort-Kauf je Amazon-Artikel, {} wenn nicht geprüft"""
     if len(lade_produkte()) > 9:  # sonst reicht das Tageslimit von eBay nicht für die Pushs
         print("Amazon-Vergleich pausiert, weil viele Suchen laufen")
         return {}
 
-    def suche(begriff, ab, start):
-        return abruf(BASIS + urllib.parse.urlencode({
-            "q": begriff, "sort": "price", "limit": 200, "offset": start,
-            "filter": f"price:[{ab}..5000],priceCurrency:EUR,"
-                      "buyingOptions:{FIXED_PRICE},conditions:{NEW}",
-        }), kopf=KOPF)
-
     try:
         zeilen = re.search(r"const R=`(.*?)`", seite, re.DOTALL)[1].strip().splitlines()
         werte = {p[0]: p[2] / 100 for p in (preise or {"p": []})["p"]}
-        beste = vergleiche(zeilen, suche, {a: werte[n] for a, n in AMAZON.items() if n in werte})
+        beste = vergleiche(zeilen, suche_guenstig, {a: werte[n] for a, n in AMAZON.items() if n in werte})
     except Exception as fehler:  # der Vergleich darf die Seite nie aufhalten
         print("Amazon-Vergleich übersprungen:", repr(fehler))
         return {}
+    global VERGLEICH
+    VERGLEICH = zeilen, beste
     print("Amazon-Vergleich:", sum(map(bool, beste.values())), "von", len(zeilen), "mit eBay-Preis")
     return beste
 LAENDER = {
@@ -1022,6 +1051,15 @@ def versand(a):
         if preis.get("value") is not None and preis.get("currency", "EUR") == "EUR":
             kosten.append(float(preis["value"]))
     return min(kosten) if kosten else None
+
+
+def fehler_zeilen(a):
+    """Flamen → Flammen, damit man sofort sieht, was falsch ist"""
+    if not a.get("_fehler"):
+        return ""
+    return (f"<div class='fe{' gross' if tipp.gross(a['_fehler']) else ''}'>" + "".join(
+        f"<div><s>{html.escape(f)}</s> <span aria-label='richtig'>→</span> <b>{html.escape(r)}</b></div>"
+        for f, r in a["_fehler"]) + "</div>")
 
 
 def karte(a, bestes=False):
@@ -1070,15 +1108,18 @@ def karte(a, bestes=False):
         f" data-a='{art}' data-p='{gesamt:.2f}' data-s='{sprache(a['title'])}'",
         f" data-l='{zone}' data-u='{int(weg_damit)}' data-d='{datum}'",
         f" data-c='{gespart}' data-cm='{cm_preis}'",
+        f" data-f='{'gross' if tipp.gross(a['_fehler']) else 'klein'}'" if a.get("_fehler") else "",
         f" data-id='{html.escape(nummer(a['itemId']))}' data-e='{ende}'>",
         "<button class='hz' aria-label='Merken'>♡</button>",
         "<span class='bl'>" + ("<span class='best'>🏆 Günstigstes</span>"
                                if bestes else "")
         + ("<span class='feuer'>🔥 Deal</span>" if deal else "")
-        + ("<span class='tipp'>✏️ Tippfehler</span>" if a.get("_richtig") else "") + "</span>",
+        + (("<span class='tipp'>Großer Fehler</span>" if tipp.gross(a["_fehler"])
+              else "<span class='tipp klein'>Kleiner Fehler</span>") if a.get("_fehler") else "") + "</span>",
         f"<a href='{link}'>",
         f"<img loading='lazy' src='{bild}' alt=''>",
         f"<div><div class='t'>{titel}</div>",
+        fehler_zeilen(a),
         f"<div class='p'>{euro} {waehrung}</div>",
         f"<div class='v'>{porto_text}</div>",
         cm_zeile,
@@ -1621,8 +1662,16 @@ for i, (name, angebote) in enumerate(gruppen.items()):
     seite.append(f"<section data-g='{i}'>")
     seite.append(f"<h2>{html.escape(name)} · <b>{len(angebote)}</b></h2>")
     if name == TIPP_NAME:
-        seite.append("<p class='hin'>Hier hat sich der Verkäufer vertippt. Viele finden "
-                     "solche Angebote nicht, deshalb gibt es oft weniger Gebote.</p>")
+        schwer = sum(tipp.gross(a["_fehler"]) for a in angebote.values())
+        leicht = len(angebote) - schwer
+        angebote = dict(sorted(angebote.items(), key=lambda x: not tipp.gross(x[1]['_fehler'])))
+        seite.append("<p class='hin'>Hier hat sich der Verkäufer vertippt. Je größer der Fehler, "
+                     "desto weniger Leute finden das Angebot.</p>")
+        if schwer and leicht:
+            seite.append("<div class='fw' id='fw' role='group' aria-label='Größe des Fehlers'>"
+                         "<button type='button' data-v='' aria-pressed='true'>Alle</button>"
+                         f"<button type='button' data-v='gross' aria-pressed='false'>Großer Fehler · {schwer}</button>"
+                         f"<button type='button' data-v='klein' aria-pressed='false'>Kleiner Fehler · {leicht}</button></div>")
     else:
         seite.append(cardmarket_knoepfe(name))
     seite.append("<div class='gitter'>")
@@ -1802,6 +1851,12 @@ for angebote in gruppen.values():
 
 # --- Reiter Markt: Trends und Termine ---
 if os.path.exists("_site/markt.html"):
+    if preise:
+        try:
+            guenstig.baue(preise, abruf, SEITE, suche_guenstig if len(lade_produkte()) <= 8 else None,
+                          *VERGLEICH)
+        except Exception as fehler:
+            print("Günstig übersprungen:", repr(fehler)[:200])
     daten = json.dumps(markt.baue(preise, abruf, SEITE, kalender_text, falten),
                        separators=(",", ":")).replace("<", chr(92) + "u003c")
     with open("_site/markt.html", encoding="utf-8") as f:
