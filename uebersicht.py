@@ -293,6 +293,21 @@ text-decoration:none;border-top:1px solid #2a3040;font-size:14px}
 .z button.an{background:#ffcb05;color:#111}
 .z button:disabled{color:#566}
 #eb .me{width:100%;min-height:46px;border:0;border-top:1px solid #2a3040;border-radius:0;background:none;color:#ffcb05;font-weight:700}
+#bb h4{margin:20px 0 4px;font-size:17px}
+#bb .tip{margin:8px 0 2px;font-size:14px;color:#a2abc0}
+#bb #pn{min-height:54px;margin-top:14px;background:#1f2533;font-size:18px}
+#bb #ps{background:#ffcb05;color:#111;font-weight:800}
+#bb #pm{margin:12px 0 0;padding:10px 14px;border-radius:12px;background:#1f2533;font-size:15px}
+#bb #px{border:0;background:none;color:#c9d0e0}
+.pz{display:flex;align-items:center;gap:8px;padding:10px 0;border-top:1px solid #2a3040}
+.pz:first-child{border-top:0}
+.pz div{flex:1;min-width:0;font-size:16px;font-weight:600;line-height:1.3;overflow-wrap:anywhere}
+.pz small{display:block;margin-top:2px;color:#7fd6a8;font-size:13px;font-weight:400}
+.pz.zz div{color:#8b93a7}
+.pz.zz small{color:#ffb74d}
+#bb .pz button{flex:none;width:auto;min-width:46px;min-height:46px;margin:0;padding:0 10px;font-size:15px;color:#ffcb05}
+#bb .pz .rot{color:#ff8a80}
+#bb button:disabled{opacity:.5}
 [hidden]{display:none!important}
 """
 
@@ -440,12 +455,14 @@ function auf(w){
   $('bl').hidden=true;
   $('bh').hidden=!da;
   $('bo').hidden=!da;
-  $('b1').hidden=false;
-  $('b2').hidden=$('b3').hidden=$('b4').hidden=true;
+  nur('b1');
   $('bd').hidden=$('bb').hidden=false;
   document.body.style.overflow='hidden';
 }
+let frischeSeite=0;
+const nur=id=>['b1','b2','b3','b4','b5'].forEach(x=>{$(x).hidden=x!=id;});
 function zu(){
+  if(frischeSeite) ladeNeu(frischeSeite);
   bald();
   $('bd').hidden=$('bb').hidden=true;
   document.body.style.overflow='';
@@ -525,7 +542,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&$('bb').h
   const n=$('nr'), API='https://api.github.com/repos/MertkanBln/ebay-melder/';
   const hol=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
   const leg=(k,v)=>{try{v===null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}};
-  let an=n.dataset.an=='1', zeit=n.dataset.zeit, schluessel=hol('appkey'), offenZiel=null;
+  let an=n.dataset.an=='1', zeit=n.dataset.zeit, schluessel=hol('appkey'), danach=null;
   try{ // eben umgeschaltet, aber die Seite ist noch nicht neu gebaut
     const m=JSON.parse(hol('ruhe'));
     if(m&&m.zeit>+n.dataset.bau){an=m.an;zeit=m.uhr||zeit;}
@@ -540,10 +557,10 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&$('bb').h
     text(an?'Ruhe '+zeit+' Uhr':'Ruhe aus');
   };
   const sag=t=>{$('nm').textContent=t;$('nm').hidden=!t;};
-  const kopf=()=>({Authorization:'Bearer '+schluessel,Accept:'application/vnd.github+json'});
+  const kopf=()=>({...(schluessel?{Authorization:'Bearer '+schluessel}:{}),Accept:'application/vnd.github+json'});
   function frage(text){
-    $('b1').hidden=$('b2').hidden=$('b4').hidden=true;
-    $('b3').hidden=$('bd').hidden=$('bb').hidden=false;
+    nur('b3');
+    $('bd').hidden=$('bb').hidden=false;
     $('sm').textContent=text||'';
     $('sk').value='';
   }
@@ -561,7 +578,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&$('bb').h
     return false;
   }
   async function schalte(ziel,uhr){
-    if(!schluessel){offenZiel=[ziel,uhr];return frage();}
+    if(!schluessel){danach=()=>schalte(ziel,uhr);return frage();}
     n.disabled=$('nz').disabled=true;
     text('Moment …');
     let code=0;
@@ -577,7 +594,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&$('bb').h
         sag('');
       }else sag('Noch nicht bestätigt. Bitte die Seite in einer Minute neu laden.');
     }else if(code==401){
-      schluessel=null;leg('appkey',null);offenZiel=[ziel,uhr];
+      schluessel=null;leg('appkey',null);danach=()=>schalte(ziel,uhr);
       frage('Der Schlüssel stimmt nicht oder ist abgelaufen.');
     }else if(code==403||code==404)
       sag('Das hat GitHub abgelehnt. Beim Schlüssel fehlt das Recht „Actions: Read and write“, oder die Datei ruhe.yml fehlt noch.');
@@ -590,8 +607,8 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&$('bb').h
   $('nz').onclick=()=>{
     const [v,b]=zeit.split('–');
     $('zv').value=parseInt(v);$('zb').value=parseInt(b);$('zm').textContent='';
-    $('b1').hidden=$('b2').hidden=$('b3').hidden=true;
-    $('b4').hidden=$('bd').hidden=$('bb').hidden=false;
+    nur('b4');
+    $('bd').hidden=$('bb').hidden=false;
   };
   $('zs').onclick=()=>{
     if($('zv').value==$('zb').value){$('zm').textContent='Von und Bis müssen verschieden sein.';return;}
@@ -601,9 +618,125 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&$('bb').h
   $('ss').onclick=()=>{
     const v=$('sk').value.trim().replace(/^Bearer\\s+/i,'');
     if(!/^(github_pat_|ghp_)\\w{20,}$/.test(v)){$('sm').textContent='Der Schlüssel fängt mit github_pat_ an. Bitte ganz einsetzen.';return;}
-    schluessel=v;leg('appkey',v);$('sk').value='';zu();schalte(...offenZiel);
+    schluessel=v;leg('appkey',v);$('sk').value='';zu();danach();
   };
   zeig();
+
+  // Produkte: Liste steht in produkte.txt, geändert wird sie von produkt.yml
+  let suchen=null, arbeitet=false;
+  const lies=t=>{
+    const m=new Map();
+    t.replace(/^\\uFEFF/,'').split(/\\r?\\n/).forEach(z=>{
+      const pause=z.startsWith('#pause ');
+      if(pause) z=z.slice(7); else if(!z.trim()||z.trim().startsWith('#')) return;
+      const name=z.split('|')[0].trim(), k=name.toLowerCase();
+      if(!name) return;
+      const x=m.get(k)||{name,an:0,aus:0};
+      pause?x.aus++:x.an++;
+      m.set(k,x);
+    });
+    return [...m.values()];
+  };
+  async function hole(){
+    const a=await fetch(API+'contents/produkte.txt?t='+Date.now(),{cache:'no-store',
+      headers:{...kopf(),Accept:'application/vnd.github.raw+json'}});
+    if(!a.ok) throw a.status;
+    return lies(await a.text());
+  }
+  const meld=t=>{$('pm').textContent=t;$('pm').hidden=!t;};
+  function male(){
+    const aktiv=(suchen||[]).filter(x=>x.an);
+    $('ps').disabled=arbeitet;
+    $('pl').replaceChildren(...(suchen||[]).map(x=>{
+      const z=document.createElement('div'), t=document.createElement('div'), s=document.createElement('small');
+      const p=document.createElement('button'), w=document.createElement('button');
+      z.className='pz'+(x.an?'':' zz');
+      s.textContent=x.an?'Sucht':'Pausiert';
+      t.append(x.name,s);
+      p.textContent=x.an?'Pause':'Weiter';
+      w.textContent='Löschen';w.className='rot';
+      p.setAttribute('aria-label',x.name+': '+p.textContent);
+      w.setAttribute('aria-label',x.name+' löschen');
+      const einzig=x.an&&aktiv.length==1;
+      p.disabled=w.disabled=arbeitet;
+      const zuletzt=()=>meld('Eine Suche muss aktiv bleiben. Füge erst eine neue hinzu.');
+      p.onclick=()=>einzig?zuletzt():aendere(x.an?'pause':'weiter',x.name);
+      w.onclick=()=>{
+        if(einzig) return zuletzt();
+        if(w.textContent=='Löschen'){w.textContent='Sicher?';setTimeout(()=>{w.textContent='Löschen';},4000);return;}
+        aendere('weg',x.name);
+      };
+      z.append(t,p,w);
+      return z;
+    }));
+  }
+  const warte=ms=>new Promise(f=>setTimeout(f,ms));
+  async function neueSeite(){
+    for(let i=0;i<20;i++){
+      await warte(12000);
+      const v=await neuer();
+      if(!v) continue;
+      frischeSeite=v;
+      if($('bb').hidden) ladeNeu(v); else if(!arbeitet) meld('Fertig! Die Seite zeigt beim Schließen alles Neue.');
+      return;
+    }
+  }
+  function oeffne(){
+    nur('b5');
+    $('bd').hidden=$('bb').hidden=false;
+    document.body.style.overflow='hidden';
+    male();
+  }
+  async function aendere(aktion,name){
+    if(!schluessel){danach=()=>{oeffne();aendere(aktion,name);};return frage();}
+    arbeitet=true;male();
+    meld('Wird gespeichert, das dauert etwa eine halbe Minute …');
+    let code=0, ok=false;
+    try{
+      code=(await fetch(API+'actions/workflows/produkt.yml/dispatches',{method:'POST',
+        headers:kopf(),body:JSON.stringify({ref:'main',inputs:{aktion,name}})})).status;
+    }catch(e){}
+    if(code==204||code==200){
+      for(let i=0;i<15&&!ok;i++){
+        await warte(4000);
+        try{
+          const l=await hole(), x=l.find(y=>y.name.toLowerCase()==name.toLowerCase());
+          ok=aktion=='weg'?!x:!!x&&(aktion=='pause'?!x.an:x.an>0);
+          if(ok) suchen=l;
+        }catch(e){}
+      }
+      meld(!ok?'Noch nicht bestätigt. Bitte in einer Minute nochmal nachsehen.'
+        :aktion=='neu'||aktion=='weiter'?'Gespeichert! „'+name+'“ wird ab jetzt gesucht. Die Angebote stehen in etwa zwei Minuten auf der Seite.'
+        :aktion=='pause'?'Pausiert. Dafür kommen keine Nachrichten mehr.':'Gelöscht.');
+      if(ok&&aktion=='neu') $('pn').value='';
+      if(ok) neueSeite();
+    }else if(code==401){
+      schluessel=null;leg('appkey',null);danach=()=>{oeffne();aendere(aktion,name);};
+      frage('Der Schlüssel stimmt nicht oder ist abgelaufen.');
+    }else if(code==403||code==404)
+      meld('Das hat GitHub abgelehnt. Die Datei produkt.yml fehlt noch, oder beim Schlüssel fehlt das Recht „Actions: Read and write“.');
+    else meld('Hat nicht geklappt. Bitte gleich nochmal versuchen.'+(code?' ('+code+')':''));
+    arbeitet=false;male();
+  }
+  $('np').onclick=async()=>{
+    if(!arbeitet) meld(suchen?'':'Deine Suchen werden geladen …');
+    oeffne();
+    if(arbeitet) return;
+    try{suchen=await hole();if(!arbeitet){male();if($('pm').textContent.includes('geladen')) meld('');}}
+    catch(e){meld('Deine Suchen konnten nicht geladen werden. Bitte gleich nochmal öffnen.');}
+  };
+  $('px').onclick=zu;
+  $('pf').onsubmit=e=>{
+    e.preventDefault();
+    if(arbeitet) return;
+    const name=$('pn').value.replace(/[|#()"]/g,' ').trim().split(/\\s+/).join(' ');
+    document.activeElement.blur();
+    if(name.split(' ').length<2) return meld('Bitte mindestens zwei Wörter, sonst kommen viel zu viele Angebote.');
+    const da=(suchen||[]).find(x=>x.name.toLowerCase()==name.toLowerCase());
+    if(da&&da.an) return meld('Danach wird schon gesucht.');
+    if((suchen||[]).reduce((s,x)=>s+x.an,0)>=12) return meld('Es laufen schon 12 Suchen. Pausiere oder lösche erst eine.');
+    aendere('neu',name);
+  };
 })();
 """
 
@@ -731,7 +864,23 @@ REITER = [("./", "eBay", None), ("amazon.html", "Amazon", "amazon.html"),
           ("sammlung.html", "Sammlung", "sammlung.html")]
 NAME = "DealBär"
 SYMBOL = os.path.exists("symbol.png")
+BAU = int(time.time())
 KOPFZEILEN = f"<meta name='apple-mobile-web-app-title' content='{NAME}'>"
+# holt automatisch die neue Seite, wenn das Handy noch eine alte zeigt
+KOPFZEILEN += "<script>" + """(()=>{let weg=0;
+window.neuer=async()=>{try{
+  const v=(await(await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json()).v;
+  return v>BAU?v:0;
+}catch(e){return 0}};
+window.ladeNeu=v=>{const u=new URL(location.href);
+  if(u.searchParams.get('v')==v) return;
+  u.searchParams.set('v',v);location.replace(u);};
+const pruefe=async()=>{const v=await neuer(), a=document.activeElement;
+  if(v&&!(a&&a.tagName=='INPUT')&&!document.querySelector('[role=dialog]:not([hidden])')) ladeNeu(v);};
+pruefe();
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden) weg=Date.now(); else if(weg&&Date.now()-weg>600000) pruefe();});
+})()""".replace("BAU", str(BAU)) + "</script>"
 if SYMBOL:
     KOPFZEILEN += ("<link rel='apple-touch-icon' href='symbol.png'>"
                    "<link rel='icon' type='image/png' href='symbol.png'>")
@@ -775,7 +924,7 @@ def reiter(aktiv):
     if len(REITER) < 2:
         return ""
     links = "".join(
-        f"<a href='{ziel}'" + (" style='font-size:14px'" if len(REITER) > 3 else "") + (" class='an' aria-current='page'" if ziel == aktiv
+        f"<a href='{ziel}?v={BAU}'" + (" style='font-size:14px'" if len(REITER) > 3 else "") + (" class='an' aria-current='page'" if ziel == aktiv
                                else "") + f">{text}</a>"
         for ziel, text, _ in REITER
     )
@@ -841,8 +990,7 @@ seite = [
     + f"<h1>{NAME}</h1>",
     f"<div class='stand'>Stand: {jetzt}</div></div></div><div class='stand kn2'>",
     ruhe_knopf(),
-    "<a href='https://github.com/MertkanBln/ebay-melder/edit/main/produkte.txt' "
-    "target='_blank' rel='noopener'>＋ Produkt</a></div>",
+    "<button id='np'>＋ Produkt</button></div>",
     "<div id='nm' role='status' hidden></div>",
     push_status(),
     "<div id='eb' hidden></div>",
@@ -929,11 +1077,17 @@ seite.append(
     "„Ereignis löschen“. Erst danach klingelt es nicht mehr.</p>"
     "<button id='by'>Verstanden</button></div>"
     "<div id='b3' hidden><h3>Einmalig: dein Schlüssel</h3>"
-    "<p>Damit die App die Nachtruhe umschalten darf. Er bleibt nur in diesem "
-    "Browser gespeichert.</p>"
+    "<p>Setz einmal „melder-app“ ein, damit der DealBär Änderungen speichern "
+    "darf. Er bleibt nur auf diesem Gerät.</p>"
     "<input id='sk' type='password' placeholder='github_pat_…' autocomplete='off' "
     "aria-label='GitHub-Schlüssel'><p id='sm'></p>"
     "<button id='ss'>Speichern</button><button id='sx'>Abbrechen</button></div>"
+    "<div id='b5' hidden><h3>Wonach soll ich suchen?</h3>"
+    "<form id='pf' autocomplete='off'><input id='pn' maxlength='80' enterkeyhint='done' "
+    "placeholder='z. B. Karmesin Purpur Display' aria-label='Neue Suche'>"
+    "<p class='tip'>Kurz halten: Gefunden wird nur, was alle Wörter im Titel hat.</p>"
+    "<button id='ps'>Hinzufügen</button></form><p id='pm' role='status' hidden></p>"
+    "<h4>Meine Suchen</h4><div id='pl'></div><button id='px'>Schließen</button></div>"
     "<div id='b4' hidden><h3>🌙 Ruhe von wann bis wann?</h3>"
     "<p>In dieser Zeit kommen keine einzelnen Nachrichten, danach eine "
     "Zusammenfassung.</p><div class='uz'><label>Von<select id='zv'></select>"
@@ -957,6 +1111,8 @@ for ziel, _, datei in REITER:
             f.write(inhalt)
 with open("_site/index.html", "w", encoding="utf-8") as f:
     f.write("\n".join(seite))
+with open("_site/version.json", "w", encoding="utf-8") as f:
+    json.dump({"v": BAU}, f)
 with open("_site/stand.json", "w", encoding="utf-8") as f:
     json.dump(stand, f)
 
