@@ -7,6 +7,7 @@ import re
 import time
 from datetime import date
 
+import bilder
 import katalog
 import produktinfo
 from gemeinsam import AMAZON, SETS, wortform
@@ -201,8 +202,12 @@ def baue(preise, abruf, seite, suche, zeilen, treffer):
             print("Günstig, Suche übersprungen:", repr(fehler)[:120])
     if time.time() - alt["zeit"] > 5.5 * 3600:  # zu alt, dann lieber nichts zeigen
         alt["sets"] = []
+    extra = aus_amazon(zeilen, treffer) if treffer else []
+    for x in alt["sets"] + extra:  # Original-Produktbild, wenn es genau dieses Produkt zeigt
+        b = bilder.LETZTE.get(x["nr"])
+        x["o"] = bilder.kennung(b) if b and not (len(b) > 2 and b[2]) else 0
     daten = {"f": 1, "zeit": alt["zeit"], "sets": alt["sets"],
-             "extra": aus_amazon(zeilen, treffer) if treffer else [], "jetzt": int(time.time()),
+             "extra": extra, "jetzt": int(time.time()),
              "k": REIHENFOLGE}
     with open("_site/guenstig.json", "w", encoding="utf-8") as f:
         json.dump(daten, f, ensure_ascii=False, separators=(",", ":"))

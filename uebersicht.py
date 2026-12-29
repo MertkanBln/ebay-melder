@@ -1851,14 +1851,14 @@ for angebote in gruppen.values():
 
 # --- Reiter Markt: Trends und Termine ---
 if os.path.exists("_site/markt.html"):
+    daten = json.dumps(markt.baue(preise, abruf, SEITE, kalender_text, falten),
+                       separators=(",", ":")).replace("<", chr(92) + "u003c")
     if preise:
         try:
             guenstig.baue(preise, abruf, SEITE, suche_guenstig if len(lade_produkte()) <= 8 else None,
                           *VERGLEICH)
         except Exception as fehler:
             print("Günstig übersprungen:", repr(fehler)[:200])
-    daten = json.dumps(markt.baue(preise, abruf, SEITE, kalender_text, falten),
-                       separators=(",", ":")).replace("<", chr(92) + "u003c")
     with open("_site/markt.html", encoding="utf-8") as f:
         inhalt = f.read()
     with open("_site/markt.html", "w", encoding="utf-8") as f:

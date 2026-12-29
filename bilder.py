@@ -6,7 +6,9 @@ TCGplayer und werden nur verlinkt, nie kopiert. Neue Sets kommen einmal am Tag �
 tcgcsv.com dazu.
 """
 import json
+import os
 import re
+import shutil
 import time
 import unicodedata
 from datetime import datetime, timedelta, timezone
@@ -45,6 +47,28 @@ def finde(name, kat, liste):
     return nummern.pop() if len(nummern) == 1 else None
 
 
+LETZTE = {}  # Ergebnis des letzten Laufs, auch für den Bereich Günstig
+
+
+def kennung(eintrag):
+    """Kurzform für Listen: 123 = Bild 123, "d123" = eigenes deutsches Bild, sonst 123"""
+    if not eintrag:
+        return 0
+    return f"d{eintrag[0] or ''}" if len(eintrag) > 3 else eintrag[0]
+
+
+def deutsche(bilder, arten, ordner="produktbilder"):
+    """Offizielle deutsche Pressebilder: produktbilder/<Cardmarket-Nummer>.webp"""
+    if not os.path.isdir(ordner):
+        return
+    shutil.copytree(ordner, "_site/" + ordner, dirs_exist_ok=True)
+    for datei in os.listdir(ordner):
+        n = datei.removesuffix(".webp")
+        if n.isdigit() and int(n) in arten:
+            alt = bilder.get(int(n)) or [0]
+            bilder[int(n)] = [0 if len(alt) > 2 else alt[0], alt[1] if len(alt) > 1 else "", 0, 1]
+
+
 def lade(preise, arten, abruf, seite, pause=0.3):
     """Feste Zuordnung aus bilder.json, dazu die Bilder ganz neuer Sets"""
     with open("bilder.json", encoding="utf-8") as f:
@@ -71,6 +95,10 @@ def lade(preise, arten, abruf, seite, pause=0.3):
         g = gross.get(namen[n].replace(" (18 Boosters)", ""))
         if k == "d18" and n not in bilder and g in bilder:
             bilder[n] = [bilder[g][0], "", 1]
+    deutsche(bilder, arten)
+    LETZTE.clear()
+    LETZTE.update(bilder)
+    print("Deutsche Bilder:", sum(len(b) > 3 for b in bilder.values()))
     print("Produktbilder:", sum(n in bilder for n in arten), "von", len(arten))
     return bilder
 

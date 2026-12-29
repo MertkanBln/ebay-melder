@@ -35,13 +35,9 @@ h2{margin:20px 2px 8px;font-size:18px}
 .ang .bi img{padding:0}
 .ang small{display:block;color:#a2abc0;font-size:13px;line-height:1.35}
 .ang b{display:block;margin:1px 0;font-size:19px;color:#7fd6a8}
-.gk{display:flex;align-items:center;gap:9px;margin:20px 2px 8px}
+.gk{display:flex;align-items:center;gap:9px;margin:4px 2px 10px}
 .gk h2{margin:0}
 .gk svg{width:28px;height:28px;flex:none}
-#gl .li>.top{padding:13px 12px}
-#gl .top .bi{width:76px;height:76px}
-#gl .top .re b{font-size:20px;color:#7fd6a8}
-#gl .top .m b{font-size:17px}
 .klein{grid-template-columns:repeat(4,1fr);margin-top:12px}
 .klein button{min-height:40px;font-size:14px}
 .klein button[aria-pressed=true]{background:#2a3040;color:#fff}
@@ -116,6 +112,14 @@ dialog li::marker{color:#ffcb05;content:'✓  '}
 .kn{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
 .kn a{display:flex;align-items:center;justify-content:center;min-height:50px;border:1px solid #ffcb05;border-radius:13px;color:#ffcb05;font-size:15px;font-weight:800;text-decoration:none;text-align:center}
 .kn a:first-child{background:#ffcb05;color:#111}
+#gw{position:sticky;top:0;z-index:5;margin:8px -16px 0;padding:10px 16px;background:#0e1117}
+#gl p:first-child{margin:2px 2px 12px}
+.gk small{margin-left:auto;color:#a2abc0;font-size:13.5px}
+#gl .li>button{padding:12px}
+#gl .bi{width:60px;height:60px}
+#gl .re{flex:none}
+#gl .sg .re b,#gl .nr1 .re b{color:#7fd6a8}
+.ga{display:block;margin-bottom:1px;color:#ffcb05;font-size:12.5px;font-weight:700}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -128,7 +132,7 @@ dialog li::marker{color:#ffcb05;content:'✓  '}
 <div class="wahl klein" id="t"><button type="button" data-t="7">7 Tage</button><button type="button" data-t="14">14 Tage</button><button type="button" data-t="30">30 Tage</button><button type="button" data-t="90">90 Tage</button></div>
 <div id="tl"></div>
 </div>
-<div id="guenstig" hidden><div id="gl" aria-live="polite"></div></div>
+<div id="guenstig" hidden><div id="gw" class="so" role="group" aria-label="Produktart" hidden></div><div id="gl" aria-live="polite"></div></div>
 <div id="produkte" hidden>
 <button type="button" id="zk" hidden>‹ Alle Kategorien</button>
 <label class="su"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13M15.5 15.5L21 21"/></svg><input id="pq" type="search" autocomplete="off" enterkeyhint="search"></label>
@@ -190,6 +194,12 @@ function trends(){
 // Produktbild, bei Fehlern bleibt das gelbe Symbol der Produktart stehen
 const artVon=a=>({'Top-Trainer-Box':'ttb','Boosterbundle':'bundle','36er Display':'d36','18er Display':'d18','Pokémon-Center-Box':'center','Ultra-Premium-Kollektion':'upc','Tin-Box':'tin','Mini-Tin':'mini','Blister':'blister','Booster':'booster'}[a]||'koll');
 const TCG=(n,gr)=>'https://tcgplayer-cdn.tcgplayer.com/product/'+n+(gr?'_in_1000x1000.jpg':'_200w.jpg');
+// 'd123': eigenes deutsches Pressebild, dahinter das englische als Ersatz
+function quellen(nr,f,gr){
+  if(!f) return [];
+  const de=String(f)[0]=='d', n=de?String(f).slice(1):f;
+  return (de?['produktbilder/'+nr+'.webp']:[]).concat(n?(gr?[TCG(n,1),TCG(n)]:[TCG(n)]):[]);
+}
 function bild(quellen,art,klasse){
   const b=neu('div',klasse);
   b.innerHTML=SYM[art];b.setAttribute('aria-hidden','true');
@@ -202,13 +212,13 @@ function bild(quellen,art,klasse){
   }
   return b;
 }
-function fotoFeld(box,p){
-  const f=p.f, art=artVon(p.a), b=bild(f?[TCG(f[0],1),TCG(f[0])]:[],art,'fo'+(f?'':' ohne'));
+function fotoFeld(box,p,nr){
+  const f=p.f, art=artVon(p.a), de=f&&f[3], b=bild(f?quellen(nr,de?'d'+(f[0]||''):f[0],1):[],art,'fo'+(f?'':' ohne'));
   box.append(b);
   if(!f) return;
-  const q=neu('div','fq'), t=neu('span','',f[2]?'Bild zeigt das 36er Display, englische Ausgabe':'Original-Produktbild, englische Ausgabe');
+  const q=neu('div','fq'), t=neu('span','',de?'Offizielles Produktbild, deutsche Ausgabe':f[2]?'Bild zeigt das 36er Display, englische Ausgabe':'Original-Produktbild, englische Ausgabe');
   q.append(t);
-  if(f[1]){
+  if(f[1]&&!de){
     const l=neu('a','','Deutsche Ausgabe ›');
     l.href='https://www.pokemon.com/de/pokemon-sammelkartenspiel/Produktgalerie/'+f[1];l.target='_blank';l.rel='noopener';
     q.append(l);
@@ -217,7 +227,7 @@ function fotoFeld(box,p){
   box.append(q);
 }
 // --- Günstig: billigster deutscher Sofort-Kauf je Produktart ---
-let G=null, gAuf={};
+let G=null;
 const ARTNAME={booster:'Booster',bundle:'Boosterbundle',ttb:'Top-Trainer-Box',d18:'18er Display',d36:'36er Display',blister:'Blister',mini:'Mini-Tin',tin:'Tin-Box',koll:'Kollektion',upc:'Ultra-Premium-Kollektion'};
 const eur=x=>euro(Math.round(x*100));
 const LAND={DE:'Deutschland',AT:'Österreich',FR:'Frankreich',IT:'Italien',ES:'Spanien',NL:'Niederlande',BE:'Belgien',PL:'Polen'};
@@ -234,40 +244,73 @@ function angebot(x){
   l.append(bild(x.f?[x.f]:[],x.k,'bi'),m,neu('span','pf','›'));
   return l;
 }
-async function guenstig(){
-  const box=$('gl');
+// Leiste oben: Überblick zeigt je Produktart nur den Sieger, eine Produktart die ganze Rangliste
+const KURZART={booster:'Booster',bundle:'Bundle',ttb:'Top-Trainer',d18:'18er Display',d36:'36er Display',blister:'Blister',mini:'Mini-Tin',tin:'Tin-Box',koll:'Kollektion',upc:'Ultra-Premium'};
+let gArt='';
+function zeile(x,k,sieger){
+  const z=neu('button',sieger?'sg':''), m=neu('div','m'), re=neu('div','re');
+  z.type='button';
+  m.append(neu('b','',x.n),neu('small','',(x.s&&!sieger?x.s+' · ':'')+porto(x)));
+  if(sieger) m.prepend(neu('span','ga',ARTNAME[k]));
+  re.append(neu('b','',eur(x.g)));
+  if(x.b>1) re.append(neu('small','',eur(x.g/x.b)+' je Booster'));
+  z.append(bild([...quellen(x.nr,x.o),...(x.f?[x.f]:[])],k,'bi'),m,re);
+  return z;
+}
+function waehle(k){
+  gArt=k;
+  guenstig(true);
+}
+async function guenstig(hoch){
+  const box=$('gl'), leiste=$('gw');
   if(!G) box.replaceChildren(neu('p','','Angebote werden geladen …'));
   const j=await ladeGuenstig();
   if(was!='guenstig') return;
   box.replaceChildren();
-  if(!j||!j.l.length){
+  leiste.hidden=!j||!j.l.length;
+  if(leiste.hidden){
     box.append(neu('p','',j?'Gerade gibt es keine sicheren Angebote. In der nächsten Stunde wird neu geschaut.':'Die Angebote konnten nicht geladen werden. Bitte später nochmal öffnen.'));
     return;
   }
-  box.append(neu('p','','Der günstigste deutsche Sofort-Kauf bei eBay je Produktart, neu und mit Versand.'));
-  j.k.forEach(k=>{
-    const l=j.l.filter(x=>x.k==k).sort((a,b)=>a.g-b.g);
-    if(!l.length) return;
-    const kopf=neu('div','gk'), li=neu('div','li');
-    kopf.innerHTML=SYM[k];
-    kopf.append(neu('h2','',ARTNAME[k]));
-    l.slice(0,gAuf[k]?10:1).forEach((x,i)=>{
-      const z=neu('button',i?'':'top'), m=neu('div','m'), re=neu('div','re');
-      z.type='button';z.onclick=()=>oeffneNr(x,z);
-      m.append(neu('b','',x.n),neu('small','',(x.s?x.s+' · ':'')+porto(x)));
-      re.append(neu('b','',eur(x.g)));
-      if(x.b>1) re.append(neu('small','',eur(x.g/x.b)+' je Booster'));
-      z.append(bild(x.f?[x.f]:[],k,'bi'),m,re);
+  const gruppe=k=>j.l.filter(x=>x.k==k).sort((a,b)=>a.g-b.g), arten=j.k.filter(k=>gruppe(k).length);
+  if(!arten.includes(gArt)) gArt='';
+  if(leiste.childElementCount!=arten.length+1){
+    leiste.replaceChildren(...['',...arten].map(k=>{
+      const b=neu('button','',k?KURZART[k]:'Überblick');
+      b.type='button';b.dataset.k=k;b.onclick=()=>waehle(k);
+      return b;
+    }));
+  }
+  leiste.querySelectorAll('button').forEach(b=>{
+    const an=b.dataset.k==gArt;
+    b.setAttribute('aria-pressed',an);
+    if(an) leiste.scrollTo({left:b.offsetLeft-leiste.clientWidth/2+b.offsetWidth/2,behavior:hoch?'smooth':'auto'});
+  });
+  const li=neu('div','li');
+  if(!gArt){
+    box.append(neu('p','','Der günstigste deutsche Sofort-Kauf je Produktart, neu und mit Versand. Antippen zeigt die ganze Rangliste.'));
+    arten.forEach(k=>{
+      const z=zeile(gruppe(k)[0],k,1);
+      z.onclick=()=>waehle(k);
       li.append(z);
     });
-    if(l.length>1){
-      const b=neu('button','me',gAuf[k]?'Weniger anzeigen':l.length==2?'1 weiteres anzeigen':'Weitere '+Math.min(9,l.length-1)+' anzeigen');
-      b.type='button';b.onclick=()=>{gAuf[k]=!gAuf[k];guenstig();};
-      li.append(b);
-    }
-    box.append(kopf,li);
-  });
-  box.append(neu('p','','Booster, Bundles, Boxen und Displays von '+uhr(j.zeit)+', der Rest von '+uhr(j.jetzt)+'. Verglichen werden die Sets ab Juni 2023. Tins, Blister und Kollektionen kommen aus deiner Amazon-Liste. Es zählen nur Angebote, bei denen Set, Sprache und Zustand klar sind.'));
+  }else{
+    const l=gruppe(gArt), kopf=neu('div','gk');
+    kopf.innerHTML=SYM[gArt];
+    kopf.append(neu('h2','',ARTNAME[gArt]),neu('small','',l.length==1?'1 Angebot':l.length+' Angebote'));
+    box.append(kopf);
+    l.forEach((x,i)=>{
+      const z=zeile(x,gArt);
+      if(!i) z.classList.add('nr1');
+      z.onclick=()=>oeffneNr(x,z);
+      li.append(z);
+    });
+  }
+  box.append(li,neu('p','','Booster, Bundles, Boxen und Displays von '+uhr(j.zeit)+', der Rest von '+uhr(j.jetzt)+'. Verglichen werden die Sets ab Juni 2023. Tins, Blister und Kollektionen kommen aus deiner Amazon-Liste. Es zählen nur Angebote, bei denen Set, Sprache und Zustand klar sind.'));
+  if(hoch){
+    const y=$('guenstig').getBoundingClientRect().top+scrollY;
+    if(scrollY>y) scrollTo(0,y);
+  }
 }
 function oeffneNr(x,knopf){
   oeffne([x.nr,x.n,0,Math.round(x.g*100),'',x.b],knopf,ARTNAME[x.k]);
@@ -281,7 +324,7 @@ function zeigProdukt(nr,sp){
   const farbe=proz<0?'var(--dro)':'var(--dgr)';
   $('dn').textContent=p.n;$('da').textContent=p.a+(p.e?' · Set von '+p.e:'');
   box.replaceChildren();
-  fotoFeld(box,p);
+  fotoFeld(box,p,nr);
   const a1=angebotFuer(nr);
   if(a1) box.append(angebot(a1));
   const pr=neu('div','pr');
@@ -395,7 +438,7 @@ async function katalog(){
     if(klein) m.append(neu('small','',klein));
     re.append(neu('b','',euro(p[3])));
     if(p[5]>1) re.append(neu('small','',euro(p[3]/p[5])+' je Booster'));
-    z.append(bild(p[8]?[TCG(p[8])]:[],K.s[p[2]],'bi'),m,re);
+    z.append(bild(quellen(p[0],p[8]),K.s[p[2]],'bi'),m,re);
     li.append(z);
   });
   if(l.length>menge){

@@ -5,6 +5,7 @@ import os
 import re
 
 import produktinfo
+from bilder import kennung
 from gemeinsam import SETS, wortform
 
 # Schlüssel: (Mehrzahl, Einzahl)
@@ -159,7 +160,7 @@ def baue(preise, tage, bilder, ordner="_site/"):
         liste.append([p[0], name, schluessel.index(kat), p[2], wann, info.get("b", 0), p[1],
                       wann or (anker[bisect.bisect(nummern, p[0]) - 1][1]
                                if nummern and p[0] >= nummern[0] else ""),
-                      (bilder.get(p[0]) or [0])[0]])
+                      kennung(bilder.get(p[0]))])
         teile[p[0] % 20][p[0]] = {"n": name, "a": KATEGORIEN[kat][1], "c": p[2],
                                   "k": [w.get(str(p[0])) for w in tage.values()],
                                   **({"f": bilder[p[0]]} if p[0] in bilder else {}), **info}
