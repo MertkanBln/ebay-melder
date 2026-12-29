@@ -218,7 +218,6 @@ SUCHEN = [
     ("(Flambirex,Emboar) (Kollektion,Collection,Box)", 12),
     ("(Partner,Partners) (Serie,Series)", 9),
 ]
-HOECHSTENS = 5000
 SEITEN = 3  # höchstens 3 x 200 Angebote je Suche
 
 
