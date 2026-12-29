@@ -332,8 +332,19 @@ for name, begriff, _ in PRODUKTE:
             if not neue_suche and not unpassend(a["title"]):
                 meldungen.append((name, a))
 
+
+def sende(*werte, **mehr):
+    """Wie push, aber ohne Absturz, wenn ntfy gerade nicht annimmt"""
+    try:
+        push(*werte, **mehr)
+        return True
+    except OSError as fehler:
+        print("Nachricht nicht gesendet:", fehler)
+        return False
+
+
 if start:
-    push("Neue Suche aktiv", "\n".join(start))
+    sende("Neue Suche aktiv", "\n".join(start))
 neu = len(meldungen)
 if ist_ruhe():
     # nur Artikelnummer und Produktname merken
@@ -341,14 +352,22 @@ if ist_ruhe():
                       + [[a["itemId"], name] for name, a in meldungen])[-500:]
     meldungen = []
 elif stand.get("nacht"):
-    morgenmeldung(stand["nacht"], gefunden)
-    stand["nacht"] = []
-for name, a in meldungen[:10]:
+    try:
+        morgenmeldung(stand["nacht"], gefunden)
+        stand["nacht"] = []
+    except OSError as fehler:  # beim nächsten Lauf nochmal
+        print("Zusammenfassung nicht gesendet:", fehler)
+for nummer, (name, a) in enumerate(meldungen[:10]):
     titel, text = beschreibe(name, a)
     bild = (a.get("image") or {}).get("imageUrl")
-    push(titel, text, a.get("itemWebUrl"), bild=bild)
-if len(meldungen) > 10:
-    push("Noch mehr", f"{len(meldungen) - 10} weitere neue Angebote.")
+    if not sende(titel, text, a.get("itemWebUrl"), bild=bild):
+        # nur die noch nicht gesendeten kommen beim nächsten Lauf nochmal
+        offen = {b["itemId"] for _, b in meldungen[nummer:]}
+        stand["ids"] = [i for i in stand["ids"] if i not in offen]
+        break
+else:
+    if len(meldungen) > 10:
+        sende("Noch mehr", f"{len(meldungen) - 10} weitere neue Angebote.")
 
 wecker = 0
 minuten = lade_minuten()

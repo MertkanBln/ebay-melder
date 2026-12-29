@@ -6,8 +6,15 @@ from zoneinfo import ZoneInfo
 
 def abruf(url, daten=None, kopf=None):
     anfrage = urllib.request.Request(url, data=daten, headers=kopf or {})
-    with urllib.request.urlopen(anfrage, timeout=30) as antwort:
-        return json.load(antwort)
+    for versuch in (1, 2, 3):  # kurze Aussetzer von eBay überbrücken
+        try:
+            with urllib.request.urlopen(anfrage, timeout=30) as antwort:
+                return json.load(antwort)
+        except OSError as fehler:
+            code = getattr(fehler, "code", 500)
+            if versuch == 3 or (code < 500 and code != 429):
+                raise
+            time.sleep(5 * versuch)
 
 
 def lade_wert(name, sonst=None):
@@ -93,7 +100,7 @@ for name, begriff, link in lade_produkte():
 # --- Nicht mehr online: gespeichert werden nur Artikelnummer, Produkt, Datum ---
 SEITE = "https://mertkanbln.github.io/ebay-melder/"
 ARTIKEL = "https://api.ebay.com/buy/browse/v1/item/"
-MAX_PRUEFEN = 40
+MAX_PRUEFEN = 20  # schont das Tageslimit von eBay
 TAGE = 90
 
 
@@ -1115,6 +1122,60 @@ with open("_site/version.json", "w", encoding="utf-8") as f:
     json.dump({"v": BAU}, f)
 with open("_site/stand.json", "w", encoding="utf-8") as f:
     json.dump(stand, f)
+
+# --- Cardmarket-Preise für die Sammlung (öffentliche Tagesdateien, nur Versiegeltes) ---
+CM = "https://downloads.s3.cardmarket.com/productCatalog/"
+SPIEGEL = "https://raw.githubusercontent.com/ZyzyThePizi/pokemon-price-data/main/prices/"
+
+
+def cent(wert):
+    return round(wert * 100) if wert else None
+
+
+def preise_original():
+    namen = abruf(CM + "productList/products_nonsingles_6.json")["products"]
+    guide = abruf(CM + "priceGuide/price_guide_6.json")
+    werte = {w["idProduct"]: w for w in guide["priceGuides"]}
+    liste = []
+    for p in namen:
+        w = werte.get(p["idProduct"], {})
+        liste.append([p["idProduct"], p["name"], cent(w.get("trend")), cent(w.get("low"))])
+    return guide["createdAt"][:10], liste
+
+
+def preise_spiegel():
+    """Dieselben Zahlen als Kopie, falls die Originaldatei nicht erreichbar ist"""
+    namen, guide = abruf(SPIEGEL + "products.json"), abruf(SPIEGEL + "latest.json")
+    werte = {w[0]: w for w in guide["rows"]}
+    liste = [[p[0], p[1], cent(werte.get(p[0], [0] * 3)[2]), cent(werte.get(p[0], [0] * 3)[1])]
+             for p in namen["rows"] if p[3] != 51]  # 51 = Einzelkarten
+    return guide["sourceCreatedAt"][:10], liste
+
+
+def hole_preise():
+    try:
+        alt = abruf(f"{SEITE}preise.json?t={int(time.time())}")
+        assert alt["p"] and alt["geholt"]
+    except Exception:
+        alt = None
+    if alt and time.time() - alt["geholt"] < 6 * 3600:
+        return alt  # höchstens viermal am Tag neu laden
+    for quelle in (preise_original, preise_spiegel):
+        try:
+            tag, liste = quelle()
+            liste = [p for p in liste if p[2]]
+            if len(liste) > 500:
+                return {"stand": tag, "geholt": int(time.time()), "p": liste}
+        except Exception as fehler:
+            print("Cardmarket-Preise:", quelle.__name__, repr(fehler)[:200])
+    return alt
+
+
+preise = hole_preise()
+if preise:
+    with open("_site/preise.json", "w", encoding="utf-8") as f:
+        json.dump(preise, f, ensure_ascii=False, separators=(",", ":"))
+    print("Cardmarket-Preise:", len(preise["p"]), "Produkte, Stand", preise["stand"])
 
 # --- Kalender-Dateien für die Erinnerungen an Auktionen ---
 def kalender_text(text):

@@ -14,12 +14,50 @@ main{max-width:720px;margin:auto}
 .tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:4px;margin-bottom:16px;border-radius:16px;background:#171b25}
 .tabs a{display:flex;align-items:center;justify-content:center;min-height:46px;border-radius:12px;color:#c9d0e0;font-size:17px;font-weight:600;text-decoration:none}
 .tabs a.an{background:#ffcb05;color:#111;font-weight:800}
-h1{margin:0 0 12px;font-size:28px}
+h1{display:flex;align-items:center;gap:11px;margin:0 0 12px;font-size:28px}
 button,input{font-family:inherit}
-.sum{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding:16px;border-radius:16px;background:#ffcb05;color:#111}
+.sum{padding:16px;border-radius:16px;background:#ffcb05;color:#111}
+.zw{display:grid;grid-template-columns:1fr 1.25fr;gap:12px;align-items:end}
 .sum small{display:block;font-size:14px;font-weight:600}
-.sum strong{display:block;font-size:32px;line-height:1.15;overflow-wrap:anywhere}
-.sum span{font-size:15px;font-weight:700;text-align:right;white-space:nowrap}
+.sum .zw b{display:block;font-size:21px;line-height:34.5px;white-space:nowrap}
+.sum strong{display:block;font-size:30px;line-height:1.15;white-space:nowrap}
+.un{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px;padding-top:10px;border-top:1px solid rgba(0,0,0,.18);font-size:15px;font-weight:600}
+.un b{padding:5px 10px;border-radius:99px;background:#111;color:#fff;font-size:14px;white-space:nowrap}
+.un b:empty{display:none}
+.ku{margin-top:10px;padding:14px;border:1px solid #2a3040;border-radius:16px;background:#171b25}
+.kk{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+.kk h2{margin:0;font-size:16px}
+.lg{display:flex;gap:14px;color:#c9d0e0;font-size:13px}
+.lg span{display:flex;align-items:center;gap:6px}
+.lg i{width:16px;border-top:2px solid #ffcb05}
+.lg .g2{border-top:2px dashed #a2abc0}
+#kb{position:relative;touch-action:pan-y}
+#kb svg{display:block;width:100%;overflow:visible}
+#kb text{fill:#a2abc0;font-size:12px;font-family:inherit}
+.tt{position:absolute;top:0;padding:8px 10px;border:1px solid #39425a;border-radius:10px;background:#0e1117;font-size:13px;line-height:1.5;white-space:nowrap;pointer-events:none}
+.tt b{color:#fff}
+#kz{margin:8px 0 0;color:#a2abc0;font-size:13px;line-height:1.4}
+#kz:empty{display:none}
+.z .re{flex:none;text-align:right}
+.z .re small{margin-top:2px;font-size:13px;font-weight:600}
+.cm{margin:0 0 12px;padding:12px 14px;border:1px solid #2a3040;border-radius:12px;background:#0e1117}
+.cm small{display:block;color:#7fd6a8;font-size:13px}
+.cm b{display:block;margin:2px 0;font-size:22px}
+.cm span{display:block;color:#a2abc0;font-size:14px;line-height:1.35}
+.bb .cm button{min-height:44px;margin-top:10px;font-size:15px}
+.bb .ge{margin:0 0 12px;border-color:#ffcb05;color:#ffcb05;font-weight:700}
+#tl{margin-top:12px}
+.bb #tl button{display:flex;align-items:center;gap:12px;min-height:58px;margin:0;padding:10px 2px;border:0;border-top:1px solid #2a3040;border-radius:0;background:none;text-align:left;font-size:15px;line-height:1.3}
+#tl button:first-child{border-top:0}
+#tl span{flex:1;min-width:0;overflow-wrap:anywhere}
+#tl small{display:block;color:#a2abc0;font-size:13px;font-weight:400;margin-top:2px}
+#tl b{color:#ffcb05;font-size:16px;white-space:nowrap}
+.gw{display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding:14px 16px;border:1px solid #2a3040;border-radius:16px;background:#171b25;font-size:16px;font-weight:600}
+.gw b{font-size:22px}
+.plus{color:#7fd6a8!important}
+.minus{color:#ff8a80!important}
+.vk{margin:22px 0 10px;font-size:18px}
+.vk b{color:#ffcb05}
 .gelb{width:100%;min-height:50px;margin:10px 0 16px;border:1px solid #ffcb05;border-radius:14px;background:none;color:#ffcb05;font-size:17px;font-weight:700}
 #q{width:100%;padding:12px;margin-bottom:10px;border-radius:12px;border:1px solid #2a3040;background:#171b25;color:#eef;font-size:16px}
 .l{background:#171b25;border:1px solid #2a3040;border-radius:16px;overflow:hidden}
@@ -42,9 +80,13 @@ button,input{font-family:inherit}
 .zwei{display:grid;grid-template-columns:1fr 1.4fr;gap:10px}
 .bb button{width:100%;min-height:52px;margin-top:6px;border:1px solid #2a3040;border-radius:12px;background:#1f2533;color:#fff;font-size:18px;font-weight:600}
 .bb .ok{border:0;background:#ffcb05;color:#111;font-weight:800}
+.bb .gr{border-color:#3fa676;color:#7fd6a8}
+.erg{display:flex;justify-content:space-between;align-items:center;margin:0 0 12px;padding:12px 14px;border-radius:12px;background:#0e1117;font-size:16px;font-weight:600}
+.erg b{font-size:22px}
 .bb .rot{color:#ff8a80}
 .bb .weg{border:0;background:none;color:#c9d0e0}
 .m{color:#ff8a80;font-size:15px;margin:0 0 6px}
+.bb .m{color:#ff8a80}
 .m:empty{display:none}
 .bb p{color:#c9d0e0;line-height:1.45;margin:0 0 10px}
 </style>
@@ -52,12 +94,18 @@ button,input{font-family:inherit}
 <body>
 <main>
 <div class="tabs"><a href="./">eBay</a><a href="amazon.html">Amazon</a><a href="paypal.html">PayPal</a><a class="an" href="sammlung.html" aria-current="page">Sammlung</a></div>
-<h1>📦 Meine Sammlung</h1>
-<div class="sum"><div><small>Insgesamt bezahlt</small><strong id="su">0,00 €</strong></div><span id="an">0 Stück</span></div>
+<h1><svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#ffcb05"/><g fill="none" stroke="#111" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M15.5 10.2l-5.6 1.9a2 2 0 0 0-1.2 2.6l4.3 12.4"/><rect x="16.5" y="9.5" width="14" height="20.5" rx="2.8"/></g><path d="M24.8 13.8l-4.6 6.6h2.9l-1.2 5.2 5-7h-3z" fill="#111"/></svg>Meine Sammlung</h1>
+<div class="sum"><div class="zw"><div><small>Bezahlt</small><b id="su">0,00 €</b></div><div><small>Heute wert</small><strong id="we">0,00 €</strong></div></div>
+<div class="un"><span id="an">0 Stück</span><b id="di"></b></div></div>
+<section class="ku" id="ku" hidden><div class="kk"><h2>Wertverlauf</h2><div class="lg"><span><i class="g1"></i>Wert</span><span><i class="g2"></i>Bezahlt</span></div></div>
+<div id="kb"></div><p id="kz"></p></section>
+<div class="gw" id="gw" hidden><span>Gewinn aus Verkäufen</span><b id="ge"></b></div>
 <button class="gelb" id="neu">＋ Hinzufügen</button>
 <input id="q" placeholder="Suchen…" aria-label="Sammlung durchsuchen">
 <div class="l" id="l"></div>
 <p class="leer" id="le"></p>
+<h2 class="vk" id="vh" hidden></h2>
+<div class="l" id="vl" hidden></div>
 <button class="si" id="st" aria-live="polite"></button>
 </main>
 <div id="bd" hidden></div>
@@ -67,10 +115,34 @@ button,input{font-family:inherit}
 <div class="zwei"><label>Anzahl<input id="a" inputmode="numeric" maxlength="5"></label>
 <label>Preis pro Stück in €<input id="p" inputmode="decimal" maxlength="12" placeholder="0,00"></label></div>
 <label>Gekauft am<input id="d" type="date"></label>
+<div id="wb"><div class="cm" id="cj" hidden><small>Heute wert, jeden Tag automatisch</small><b id="cw"></b><span id="cn"></span><button id="cl" type="button">Anderes Produkt</button></div>
+<div id="cs"><button class="ge" id="cv" type="button">Wert automatisch holen</button>
+<label>Oder selbst eintragen: Wert pro Stück in €<input id="w" inputmode="decimal" maxlength="12" placeholder="noch nicht eingetragen"></label></div></div>
 <p class="m" id="m"></p>
 <button class="ok">Speichern</button>
+<button class="gr" id="vb" type="button">Verkauft</button>
 <button class="rot" id="lo" type="button">Löschen</button>
 <button class="weg" id="ab" type="button">Abbrechen</button>
+</form>
+<div class="bb" id="t2" role="dialog" aria-labelledby="t2t" hidden>
+<h2 id="t2t">Welches Produkt ist es?</h2>
+<p>Danach kommt der Wert jeden Tag von allein. Die Namen bei Cardmarket sind englisch, du kannst aber deutsch suchen.</p>
+<input id="tq" aria-label="Produkt suchen" enterkeyhint="search">
+<div id="tl"></div>
+<button class="weg" id="tx">Keins davon, selbst eintragen</button>
+</div>
+<form class="bb" id="k" role="dialog" aria-labelledby="kt" hidden autocomplete="off">
+<h2 id="kt">Verkauft</h2>
+<p id="kn"></p>
+<div class="zwei"><label>Anzahl<input id="ka" inputmode="numeric" maxlength="5"></label>
+<label>Verkaufspreis pro Stück<input id="kp" inputmode="decimal" maxlength="12" placeholder="0,00"></label></div>
+<label>Gebühren und Versand zusammen<input id="kg" inputmode="decimal" maxlength="12" placeholder="0,00"></label>
+<label>Verkauft am<input id="kd" type="date"></label>
+<div class="erg"><span>Dein Gewinn</span><b id="ke"></b></div>
+<p class="m" id="km"></p>
+<button class="ok">Speichern</button>
+<button class="rot" id="kr" type="button">Doch nicht verkauft</button>
+<button class="weg" id="kx" type="button">Abbrechen</button>
 </form>
 <div class="bb" id="r" role="dialog" aria-labelledby="rt" hidden>
 <h2 id="rt">Automatisch speichern</h2>
@@ -83,9 +155,9 @@ button,input{font-family:inherit}
 <script>
 const $=id=>document.getElementById(id);
 const eur=c=>(c/100).toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';
-const gut=x=>x&&typeof x.id=='string'&&x.id&&Number.isFinite(x.z)&&(x.w===1||typeof x.n=='string'&&x.n.trim()&&Number.isInteger(x.a)&&x.a>0&&x.a<100000&&Number.isInteger(x.c)&&x.c>=0&&(x.d===''||/^\d{4}-\d\d-\d\d$/.test(x.d)));
-let alle=[], liste=[], wahl=null, sicher=false;
-const sichtbar=()=>{liste=alle.filter(x=>!x.w);};
+const gut=x=>x&&typeof x.id=='string'&&x.id&&Number.isFinite(x.z)&&(x.w===1||typeof x.n=='string'&&x.n.trim()&&Number.isInteger(x.a)&&x.a>0&&x.a<100000&&Number.isInteger(x.c)&&x.c>=0&&(x.d===''||/^\d{4}-\d\d-\d\d$/.test(x.d))&&(x.m===undefined||Number.isInteger(x.m))&&(x.h===undefined||Array.isArray(x.h)&&x.h.every(y=>y&&Number.isInteger(y.c)&&y.c>=0&&/^\d{4}-\d\d-\d\d$/.test(y.d)))&&(x.v===undefined||x.v&&Number.isInteger(x.v.p)&&x.v.p>=0&&Number.isInteger(x.v.g)&&x.v.g>=0&&(x.v.d===''||/^\d{4}-\d\d-\d\d$/.test(x.v.d))));
+let alle=[], liste=[], verkauft=[], wahl=null, sicher=false;
+const sichtbar=()=>{liste=alle.filter(x=>!x.w&&!x.v);verkauft=alle.filter(x=>!x.w&&x.v);};
 function laden(){
   try{const a=JSON.parse(localStorage.getItem('sammlung')||'[]');alle=Array.isArray(a)?a.filter(gut):[];}catch(e){alle=[];}
   sichtbar();
@@ -103,58 +175,282 @@ function cent(t){
   else if(/^\d{1,3}(\.\d{3})+$/.test(t)) t=t.replace(/\./g,'');
   return /^\d+(\.\d{0,2})?$/.test(t)?Math.round(+t*100):null;
 }
+const gewinn=x=>x.a*(x.v.p-x.c)-x.v.g;
+const mitPlus=c=>(c>0?'+':'')+eur(c);
+const farbe=c=>c>0?'plus':c<0?'minus':'';
+const tag=d=>d.split('-').reverse().join('.');
+const heute=()=>{const h=new Date();return [h.getFullYear(),String(h.getMonth()+1).padStart(2,'0'),String(h.getDate()).padStart(2,'0')].join('-');};
+const neueId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const neu=(e,t)=>{const y=document.createElement(e);y.textContent=t;return y;};
+function zeile(x,klein,betrag,klasse,tipp,plus=null){
+  const z=neu('button',''), m=neu('div',''), s=neu('strong',betrag);
+  z.className='z';s.className=klasse;
+  m.append(neu('b',x.n));
+  if(klein) m.append(neu('small',klein));
+  const re=neu('span','');
+  re.className='re';re.append(s);
+  if(plus!==null){const k=neu('small',mitPlus(plus));k.className=farbe(plus);re.append(k);}
+  z.append(neu('i',x.a+'×'),m,re);
+  z.onclick=tipp;
+  return z;
+}
+// Wert: letzter eingetragener Wert, sonst der Kaufpreis
+const wert=(x,tag)=>{const h=(x.h||[]).filter(y=>!tag||y.d<=tag);return h.length?h[h.length-1].c:null;};
+const prozent=(w,b)=>b?' ('+(w>=b?'+':'')+Math.round((w-b)/b*100)+' %)':'';
+function verlauf(){
+  const da=alle.filter(x=>!x.w), tage=new Set([heute()]);
+  da.forEach(x=>{if(x.d) tage.add(x.d);(x.h||[]).forEach(y=>tage.add(y.d));if(x.v&&x.v.d) tage.add(x.v.d);});
+  return [...tage].filter(t=>t<=heute()).sort().map(t=>{
+    const x=da.filter(x=>x.d<=t&&!(x.v&&x.v.d<=t));
+    return {t,b:x.reduce((s,y)=>s+y.a*y.c,0),w:x.reduce((s,y)=>s+y.a*(wert(y,t)??y.c),0)};
+  });
+}
+const quelle=()=>preise&&liste.some(x=>x.m!==undefined)?' Preise: Cardmarket-Trend vom '+tag(preise.stand)+', alle Sprachen zusammen.':'';
+function kurve(){
+  const p=verlauf(), box=$('kb'), mit=liste.filter(x=>x.h&&x.h.length).length, ohne=liste.length-mit;
+  $('ku').hidden=!liste.length&&!verkauft.length;
+  if(p.length<2){
+    box.replaceChildren();
+    $('kz').textContent='Die Kurve startet, sobald es Einträge von mehr als einem Tag gibt.'+(ohne?' Tippe ein Teil an und hol dir den Wert.':'')+quelle();
+    return;
+  }
+  $('kz').textContent=!ohne?'':(ohne==1?'Ein Eintrag hat':ohne+' Einträge haben')+' noch keinen Wert und '+(ohne==1?'zählt':'zählen')+' mit dem Kaufpreis.';
+  $('kz').textContent=($('kz').textContent+quelle()).trim();
+  const B=Math.max(260,box.clientWidth||330), H=170, L=46, R=8, O=10, U=24;
+  const zeit=t=>Date.parse(t+'T12:00:00Z'), t0=zeit(p[0].t), t1=zeit(p[p.length-1].t);
+  const max=Math.max(...p.map(y=>Math.max(y.b,y.w)),100)/100;
+  const roh=max/3, e=10**Math.floor(Math.log10(roh)), schritt=[1,2,5,10].map(f=>f*e).find(f=>f>=roh), oben=Math.ceil(max/schritt)*schritt;
+  const X=t=>L+(zeit(t)-t0)/(t1-t0)*(B-L-R), Y=c=>O+(1-c/100/oben)*(H-O-U);
+  const stufe=k=>p.map((y,i)=>i?'H'+X(y.t).toFixed(1)+'V'+Y(y[k]).toFixed(1):'M'+X(y.t).toFixed(1)+' '+Y(y[k]).toFixed(1)).join('');
+  let g='';
+  for(let v=0;v<=oben+schritt/99;v+=schritt) g+=`<path d="M${L} ${Y(v*100)}H${B-R}" stroke="#2a3040"/><text x="${L-7}" y="${Y(v*100)+4}" text-anchor="end">${v.toLocaleString('de-DE')} €</text>`;
+  const kurz=t=>t.slice(8)+'.'+t.slice(5,7)+'.'+(p[0].t.slice(0,4)!=p[p.length-1].t.slice(0,4)?t.slice(2,4):'');
+  const z=p[p.length-1];
+  box.innerHTML=`<svg viewBox="0 0 ${B} ${H}" height="${H}" role="img" aria-label="Wertverlauf: bezahlt ${eur(z.b)}, heute wert ${eur(z.w)}">${g}
+<text x="${L}" y="${H-5}">${kurz(p[0].t)}</text><text x="${B-R}" y="${H-5}" text-anchor="end">Heute</text>
+<path d="${stufe('w')}V${Y(0)}H${L}Z" fill="#ffcb05" opacity=".1"/>
+<path d="${stufe('b')}" fill="none" stroke="#a2abc0" stroke-width="2" stroke-dasharray="6 4"/>
+<path d="${stufe('w')}" fill="none" stroke="#ffcb05" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="${X(z.t)}" cy="${Y(z.w)}" r="4.5" fill="#ffcb05" stroke="#171b25" stroke-width="2"/>
+<path id="kf" d="" stroke="#c9d0e0"/></svg><div class="tt" id="tt" hidden></div>`;
+  const weg=()=>{$('tt').hidden=true;$('kf').setAttribute('d','');};
+  box.onpointermove=box.onpointerdown=ev=>{
+    const x=(ev.clientX-box.getBoundingClientRect().left)*B/box.clientWidth;
+    let n=p[0];
+    p.forEach(y=>{if(X(y.t)<=x+4) n=y;});
+    const T=$('tt'), hier=Math.min(Math.max(x,L),B-R);
+    $('kf').setAttribute('d',`M${hier} ${O}V${H-U}`);
+    T.replaceChildren(neu('b',tag(n.t)),neu('div','Wert '+eur(n.w)),neu('div','Bezahlt '+eur(n.b)));
+    T.hidden=false;
+    T.style.left=(hier<B/2?hier+10:hier-T.offsetWidth-10)*box.clientWidth/B+'px';
+  };
+  box.onpointerleave=box.onpointercancel=weg;
+}
 function zeigen(){
   const q=$('q').value.toLowerCase().trim();
   const da=liste.map((x,i)=>[x,i]).filter(([x])=>x.n.toLowerCase().includes(q))
     .sort((x,y)=>y[0].d.localeCompare(x[0].d)||y[1]-x[1]);
   const stueck=liste.reduce((s,x)=>s+x.a,0);
   $('su').textContent=eur(liste.reduce((s,x)=>s+x.a*x.c,0));
+  const bez=liste.reduce((s,x)=>s+x.a*x.c,0), jetzt=liste.reduce((s,x)=>s+x.a*(wert(x)??x.c),0);
+  $('we').textContent=eur(jetzt);
+  $('we').style.fontSize=eur(jetzt).length>10?'23px':'';
+  $('di').textContent=liste.some(x=>wert(x)!==null)?mitPlus(jetzt-bez)+prozent(jetzt,bez):'';
+  $('di').className=farbe(jetzt-bez);
   $('an').textContent=stueck.toLocaleString('de-DE')+' Stück';
-  $('q').hidden=liste.length<6&&!q;
+  $('q').hidden=liste.length+verkauft.length<6&&!q;
   $('l').hidden=!da.length;
   $('le').hidden=!!da.length;
-  $('le').textContent=liste.length?'Nichts gefunden.':'Noch leer. Tippe auf „＋ Hinzufügen“ und trag dein erstes Teil ein.';
-  $('l').replaceChildren(...da.map(([x,i])=>{
-    const z=document.createElement('button'), neu=(e,t)=>{const y=document.createElement(e);y.textContent=t;return y;};
-    z.className='z';
-    const m=document.createElement('div'), teile=[];
-    if(x.d) teile.push(x.d.split('-').reverse().join('.'));
-    if(x.a>1) teile.push('je '+eur(x.c));
-    m.append(neu('b',x.n));
-    if(teile.length) m.append(neu('small',teile.join(' · ')));
-    z.append(neu('i',x.a+'×'),m,neu('strong',eur(x.a*x.c)));
-    z.onclick=()=>auf(i);
-    return z;
-  }));
+  $('le').textContent=q?'Nichts gefunden.':verkauft.length?'Gerade nichts in der Sammlung.':'Noch leer. Tippe auf „＋ Hinzufügen“ und trag dein erstes Teil ein.';
+  $('l').replaceChildren(...da.map(([x,i])=>zeile(x,
+    [x.d&&tag(x.d),wert(x)!==null?'bezahlt '+eur(x.a*x.c):x.a>1&&'je '+eur(x.c)].filter(Boolean).join(' · '),eur(x.a*(wert(x)??x.c)),'',()=>auf(x.id),
+    wert(x)===null?null:x.a*(wert(x)-x.c))));
+  kurve();
+  const weg=verkauft.filter(x=>x.n.toLowerCase().includes(q)).sort((x,y)=>y.v.d.localeCompare(x.v.d)||y.z-x.z);
+  const g=verkauft.reduce((s,x)=>s+gewinn(x),0);
+  $('gw').hidden=!verkauft.length;
+  $('ge').textContent=mitPlus(g);$('ge').className=farbe(g);
+  $('vh').hidden=$('vl').hidden=!weg.length;
+  $('vh').replaceChildren('Verkauft · ',neu('b',weg.length));
+  $('vl').replaceChildren(...weg.map(x=>zeile(x,[x.v.d&&tag(x.v.d),'für '+eur(x.a*x.v.p)].filter(Boolean).join(' · '),
+    mitPlus(gewinn(x)),farbe(gewinn(x)),()=>verkaufe(x))));
 }
-function zu(){$('bd').hidden=$('f').hidden=$('r').hidden=true;document.body.style.overflow='';}
+function zu(){$('bd').hidden=$('f').hidden=$('r').hidden=$('k').hidden=$('t2').hidden=true;document.body.style.overflow='';}
 function fenster(x){$('bd').hidden=x.hidden=false;document.body.style.overflow='hidden';}
+const finde=id=>alle.find(y=>y.id==id&&!y.w);
 function auf(i){
   wahl=i;sicher=false;
-  const h=new Date(), x=i===null?{n:'',a:1,c:null,d:[h.getFullYear(),String(h.getMonth()+1).padStart(2,'0'),String(h.getDate()).padStart(2,'0')].join('-')}:liste[i];
+  const x=i===null?{n:'',a:1,c:null,d:heute()}:finde(i);
+  if(!x) return;
   $('ft').textContent=i===null?'Hinzufügen':'Ändern';
   $('n').value=x.n;$('a').value=x.a;$('d').value=x.d;
   $('p').value=x.c===null?'':(x.c/100).toFixed(2).replace('.',',');
+  const h=i===null?null:wert(x);
+  $('wb').hidden=i===null;
+  $('w').value=h===null?'':(h/100).toFixed(2).replace('.',',');
+  const cm=i!==null&&x.m!==undefined&&produkt(x.m);
+  $('cj').hidden=!cm;$('cs').hidden=!!cm;
+  if(cm){
+    $('cw').textContent=eur(cm[2])+(x.a>1?' pro Stück':'');
+    $('cn').textContent=cm[1]+(cm[3]?' · günstigstes Angebot '+eur(cm[3]):'');
+  }
   $('m').textContent='';
-  $('lo').hidden=i===null;$('lo').textContent='Löschen';
+  $('lo').hidden=$('vb').hidden=i===null;$('lo').textContent='Löschen';
   fenster($('f'));
 }
 $('neu').onclick=()=>auf(null);
-$('ab').onclick=$('ra').onclick=$('bd').onclick=zu;
+// Verkaufen: ein Teil der Anzahl wird ein eigener Eintrag mit Verkaufspreis
+let ware=null;
+// Cardmarket: preise.json wird täglich von uebersicht.py erneuert
+let preise=null, nachId=new Map(), ziel=null;
+const produkt=id=>nachId.get(id);
+const DE={karmesin:'scarlet',purpur:'violet',schwert:'sword',schild:'shield',sonne:'sun',mond:'moon',display:'booster box',displays:'booster box',kollektion:'collection',liberlo:'cinderace',gortrom:'rillaboom',intelleon:'inteleon',ttb:'elite trainer box',etb:'elite trainer box',top:'elite',knockout:'knock out','18er':'18 boosters','36er':'36','18':'18 boosters',jahre:'30th celebration',jubiläum:'celebration',evoli:'eevee',glurak:'charizard',schachtel:'box',premium:'premium'};
+const SETS=[['welten im wandel','cosmic eclipse'],['stunde der wächter','guardians rising'],['nacht in flammen','burning shadows'],['aufziehen der sturmröte','crimson invasion'],['ultra-prisma','ultra prism'],['grauen der lichtfinsternis','forbidden light'],['sturm am firmament','celestial storm'],['echo des donners','lost thunder'],['teams sind trumpf','team up'],['kräfte im einklang','unbroken bonds'],['bund der gleichgesinnten','unified minds'],['verborgenes schicksal','hidden fates'],['obsidian flammen','obsidian flames'],['entwicklungen in paldea','paldea evolved'],['paradoxrift','paradox rift'],['paldeas schicksale','paldean fates'],['gewalten der zeit','temporal forces'],['maskerade im zwielicht','twilight masquerade'],['nebel der sagen','shrouded fable'],['stellarkrone','stellar crown'],['stürmische funken','surging sparks'],['prismatische entwicklungen','prismatic evolutions'],['reisegefährten','journey together'],['ewige rivalen','destined rivals'],['schwarze blitze','black bolt'],['weiße flammen','white flare'],['mega-entwicklung','mega evolution'],['fatale flammen','phantasmal flames'],['erhabene helden','ascended heroes'],['clash der rebellen','rebel clash'],['flammende finsternis','darkness ablaze'],['farbenschock','vivid voltage'],['kampfstile','battle styles'],['schaurige herrschaft','chilling reign'],['drachenwandel','evolving skies'],['fusionsangriff','fusion strike'],['strahlende sterne','brilliant stars'],['astralglanz','astral radiance'],['verlorener ursprung','lost origin'],['silberne sturmwinde','silver tempest'],['zenit der könige','crown zenith'],['glänzendes schicksal','shining fates']];
+const EGAL=new Set(['pokemon','deutsch','deutsche','german','ger','de','ovp','neu','sealed','tcg','und','and','the','der','die','das','v']);
+const SELTEN=['case','empty','chinese','japanese','korean','thai','indonesian','sampling'];
+const worte=t=>t.toLowerCase().replace(/é/g,'e').replace(/[^a-z0-9äöüß]+/g,' ').trim().split(' ').filter(Boolean);
+let index=null;
+function suche(text){
+  if(!index){
+    const df=new Map();
+    const z=preise.p.map(p=>{const w=new Set(worte(p[1]));w.forEach(x=>df.set(x,(df.get(x)||0)+1));return [p,w];});
+    index={z,df};
+  }
+  let t=' '+text.toLowerCase().replace(/é/g,'e')+' ';
+  SETS.forEach(([d,e])=>{t=t.replace(d,e);});
+  const q=[...new Set(worte(t).flatMap(w=>worte(DE[w]||w)))].filter(w=>!EGAL.has(w));
+  if(!q.length) return [];
+  const g=w=>Math.log(index.z.length/((index.df.get(w)||0)+1));
+  return index.z.map(([p,w])=>{
+    let n=0, da=0;
+    q.forEach(x=>{
+      if(w.has(x)){n+=g(x);da++;}
+      else if(x.length>3&&[...w].some(y=>y.startsWith(x))){n+=g(x)*.6+1;da++;}
+    });
+    w.forEach(x=>{if(!q.includes(x)) n-=SELTEN.includes(x)?4:.35;});
+    return [da?n+p[0]/6e5:-99,p]; // neuere Produkte leicht bevorzugt
+  }).filter(x=>x[0]>2).sort((a,b)=>b[0]-a[0]).slice(0,12).map(x=>x[1]);
+}
+function treffer(){
+  const l=preise?suche($('tq').value):[];
+  $('tl').replaceChildren(...(l.length?l.map(p=>{
+    const b=neu('button',''), s=neu('span',p[1]);
+    if(p[3]) s.append(neu('small','günstigstes Angebot '+eur(p[3])));
+    b.append(s,neu('b',eur(p[2])));
+    b.onclick=()=>{
+      const x=finde(ziel);
+      if(x) sichern(alle.map(y=>y.id==ziel?mitWert({...x,m:p[0]},p[2],1):y));
+      zu();zeigen();abgleich();
+    };
+    return b;
+  }):[neu('p',!preise?'Die Preise sind gerade nicht erreichbar. Versuch es später nochmal.':$('tq').value.trim()?'Nichts gefunden. Probier weniger oder andere Wörter.':'Tippe den Namen ein.')]));
+}
+function waehle(x){
+  ziel=x.id;
+  $('tq').value=x.n;
+  treffer();fenster($('t2'));
+}
+function dazu(h,c){
+  const n=[...(h||[]).filter(y=>y.d<heute()),{d:heute(),c}], tage=d=>Date.parse(d)/864e5, jetzt=tage(heute()), schon=new Set();
+  return n.filter(y=>{
+    const alt=jetzt-tage(y.d), k=alt<=60?y.d:alt<=365?'w'+Math.floor(tage(y.d)/7):y.d.slice(0,7);
+    return !schon.has(k)&&schon.add(k);
+  });
+}
+// automatische Werte bekommen nur z+1, damit eigene Änderungen immer Vorrang haben
+const mitWert=(x,c,immer)=>!immer&&wert(x)===c?x:{...x,h:dazu(x.h,c),z:immer?Math.max(Date.now(),x.z+1):x.z+1};
+// neue Tagespreise bei allen verbundenen Teilen eintragen
+function nachtragen(){
+  if(!preise) return false;
+  let anders=false;
+  const n=alle.map(x=>{
+    const p=!x.w&&!x.v&&x.m!==undefined&&produkt(x.m);
+    if(!p) return x;
+    const y=mitWert(x,p[2]);
+    if(y!==x) anders=true;
+    return y;
+  });
+  if(anders&&sichern(n)) zeigen();
+  return anders;
+}
+async function ladePreise(){
+  try{
+    const a=await fetch('preise.json?t='+Math.floor(Date.now()/3600000));
+    if(!a.ok) return;
+    const j=await a.json();
+    preise=j;nachId=new Map(j.p.map(p=>[p[0],p]));
+    if(!laeuft) fertigPreise();
+  }catch(e){}
+}
+function fertigPreise(){if(nachtragen()) abgleich(); else kurve();}
+$('tq').oninput=treffer;
+$('cv').onclick=$('cl').onclick=()=>{const x=finde(wahl);zu();if(x) waehle(x);};
+function verkaufe(x){
+  ware=x;
+  $('kt').textContent=x.v?'Verkauf ändern':'Verkauft';
+  $('kn').textContent=x.n+' · gekauft für '+eur(x.c)+(x.a>1?' pro Stück':'');
+  $('ka').value=x.a;$('ka').disabled=!!x.v||x.a==1;
+  const k=c=>c?(c/100).toFixed(2).replace('.',','):'';
+  $('kp').value=x.v?k(x.v.p):'';$('kg').value=x.v?k(x.v.g):'';$('kd').value=x.v?x.v.d:heute();
+  $('km').textContent='';$('kr').hidden=!x.v;
+  rechne();fenster($('k'));
+}
+function lies(){
+  return {a:/^\d+$/.test($('ka').value.trim())?+$('ka').value:0,p:$('kp').value.trim()?cent($('kp').value):null,g:cent($('kg').value)};
+}
+function rechne(){
+  $('km').textContent='';
+  const {a,p,g}=lies(), ok=a&&p!==null&&g!==null, e=ok?a*(p-ware.c)-g:0;
+  $('ke').textContent=ok?mitPlus(e):'–';$('ke').className=ok?farbe(e):'';
+}
+['ka','kp','kg'].forEach(i=>$(i).oninput=rechne);
+$('vb').onclick=()=>{const x=finde(wahl);zu();if(x) verkaufe(x);};
+$('k').onsubmit=e=>{
+  e.preventDefault();
+  const {a,p,g}=lies(), x=finde(ware.id);
+  if(!x){$('km').textContent='Dieser Eintrag wurde inzwischen gelöscht.';return;}
+  const z=Math.max(Date.now(),x.z+1);
+  const f=!a||a>x.a?'Bei Anzahl geht 1 bis '+x.a+'.':p===null?'Den Verkaufspreis bitte so eintragen: 12,50':g===null?'Gebühren und Versand bitte so eintragen: 5,49':'';
+  if(f){$('km').textContent=f;return;}
+  const v={p,g,d:$('kd').value};
+  const n=a==x.a?alle.map(y=>y.id==x.id?{...x,v,z}:y):[...alle.map(y=>y.id==x.id?{...x,a:x.a-a,z}:y),{...x,id:neueId(),a,v,z}];
+  if(!sichern(n)){$('km').textContent='Der Browser konnte nicht speichern.';return;}
+  zu();zeigen();abgleich();
+};
+$('kr').onclick=()=>{
+  const da=finde(ware.id);
+  if(!da) return zu();
+  const {v,...x}=da;
+  sichern(alle.map(y=>y.id==x.id?{...x,z:Math.max(Date.now(),x.z+1)}:y));zu();zeigen();abgleich();
+};
+$('f').oninput=()=>{$('m').textContent='';};
+$('tx').onclick=()=>{
+  const x=finde(ziel);
+  zu();
+  if(!x||x.m===undefined) return;
+  const {m,...y}=x;
+  sichern(alle.map(e=>e.id==x.id?{...y,z:Math.max(Date.now(),x.z+1)}:e));zeigen();abgleich();
+};
+$('ab').onclick=$('kx').onclick=$('ra').onclick=$('bd').onclick=zu;
 $('q').oninput=zeigen;
 $('f').onsubmit=e=>{
   e.preventDefault();
   const n=$('n').value.trim(), a=/^\d+$/.test($('a').value.trim())?+$('a').value:0, c=cent($('p').value);
-  const alt=wahl===null?null:liste[wahl];
-  const x={id:alt?alt.id:Date.now().toString(36)+Math.random().toString(36).slice(2,8),n,a,c,d:$('d').value,z:Math.max(Date.now(),alt?alt.z+1:0)};
-  const f=!n?'Bitte einen Namen eintragen.':!a?'Bei Anzahl bitte eine ganze Zahl ab 1 eintragen.':c===null?'Den Preis bitte so eintragen: 12,50':!gut(x)?'Bitte die Angaben prüfen.':'';
+  const alt=wahl===null?null:finde(wahl);
+  if(wahl!==null&&!alt){$('m').textContent='Dieser Eintrag wurde inzwischen gelöscht.';return;}
+  const x={id:alt?alt.id:neueId(),n,a,c,d:$('d').value,...(alt&&alt.h?{h:alt.h}:{}),...(alt&&alt.m!==undefined?{m:alt.m}:{}),z:Math.max(Date.now(),alt?alt.z+1:0)};
+  const wt=$('cs').hidden?'':$('w').value.trim(), wc=wt?cent(wt):null;
+  if(alt&&wc!==null&&wc!==wert(alt)) x.h=dazu(alt.h,wc);
+  const f=alt&&wt&&wc===null?'Den Wert bitte so eintragen: 12,50':!n?'Bitte einen Namen eintragen.':!a?'Bei Anzahl bitte eine ganze Zahl ab 1 eintragen.':c===null?'Den Preis bitte so eintragen: 12,50':!gut(x)?'Bitte die Angaben prüfen.':'';
   if(f){$('m').textContent=f;return;}
   if(!sichern(alt?alle.map(y=>y.id==x.id?x:y):[...alle,x])){$('m').textContent='Der Browser konnte nicht speichern. Bist du im privaten Modus?';return;}
   zu();zeigen();abgleich();
+  if(!alt&&preise) waehle(x);
 };
 $('lo').onclick=()=>{
   if(!sicher){sicher=true;$('lo').textContent='Wirklich löschen?';return;}
-  const w=liste[wahl];
+  const w=finde(wahl);
+  if(!w) return zu();
   sichern(alle.map(y=>y.id==w.id?{id:w.id,w:1,z:Math.max(Date.now(),w.z+1)}:y));zu();zeigen();abgleich();
 };
 // Automatisch speichern im privaten GitHub-Ordner
@@ -168,7 +464,7 @@ function stand(text,art){$('st').textContent=text;$('st').className='si '+(art||
 // je Eintrag gewinnt die neuere Fassung, so geht auf zwei Geräten nichts verloren
 function mischen(a,b){
   const m=new Map();
-  [...a,...b].forEach(x=>{const y=m.get(x.id);if(!y||x.z>y.z)m.set(x.id,x);});
+  [...a,...b].forEach(x=>{const y=m.get(x.id);if(!y||x.z>y.z||x.z==y.z&&JSON.stringify(x)>JSON.stringify(y))m.set(x.id,x);});
   return [...m.values()].sort((x,y)=>x.id<y.id?-1:1);
 }
 class Halt extends Error{}
@@ -220,6 +516,7 @@ async function abgleich(){
   }
   laeuft=false;
   if(nochmal){nochmal=false;abgleich();}
+  else fertigPreise();
 }
 $('st').onclick=()=>{
   if(schluessel&&!$('st').textContent.includes('Schlüssel')) return abgleich();
@@ -232,10 +529,11 @@ $('ro').onclick=()=>{
   try{localStorage.setItem('sammlungkey',v);}catch(e){}
   zu();abgleich();
 };
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&schluessel&&$('f').hidden) abgleich();});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&$('bd').hidden){if(schluessel) abgleich();ladePreise();}});
 try{navigator.storage.persist();}catch(e){}
-addEventListener('storage',e=>{if(e.key=='sammlung'&&$('f').hidden){laden();zeigen();}});
-laden();zeigen();abgleich();
+addEventListener('storage',e=>{if(e.key=='sammlung'&&$('f').hidden&&$('k').hidden){laden();zeigen();}});
+laden();zeigen();abgleich();ladePreise();
+addEventListener('resize',kurve);
 </script>
 </body>
 </html>
