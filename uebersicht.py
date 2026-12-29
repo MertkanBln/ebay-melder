@@ -135,6 +135,8 @@ border:1px solid #2a3040;border-radius:14px;color:#eef;text-decoration:none}
 .p{font-size:18px;font-weight:700;margin:6px 0}
 .a{font-size:11px;padding:3px 8px;border-radius:99px;background:#1f6f4a}
 .a.auktion{background:#a34a12}
+.k .d{color:#8b93a7;font-size:12px;line-height:1.4;padding:0;margin-top:10px}
+.k .d.e{color:#ffcb05;margin-top:6px}
 .weg{background:#171b25;border:1px solid #2a3040;border-radius:14px;
 padding:12px 14px;margin:8px 0}
 .weg summary{font-weight:700;font-size:16px}
@@ -187,6 +189,15 @@ sortieren();
 """
 
 
+def zeitpunkt(wort, datum, klasse):
+    if not datum:
+        return ""
+    zeit = datetime.fromisoformat(datum.replace("Z", "+00:00"))
+    zeit = zeit.astimezone(ZoneInfo("Europe/Berlin"))
+    text = zeit.strftime("%d.%m.%Y, %H:%M")
+    return f"<div class='{klasse}'>{wort}:<br>{text} Uhr</div>"
+
+
 def karte(a):
     auktion = "AUCTION" in a.get("buyingOptions", [])
     preis = a.get("currentBidPrice") if auktion else None
@@ -207,7 +218,10 @@ def karte(a):
         f"<img loading='lazy' src='{bild}' alt=''>",
         f"<div><div class='t'>{titel}</div>",
         f"<div class='p'>{euro} {waehrung}</div>",
-        f"<span class='a {art}'>{text}</span></div></a>",
+        f"<span class='a {art}'>{text}</span>",
+        zeitpunkt("Eingestellt", datum, "d"),
+        zeitpunkt("Endet", a.get("itemEndDate") if auktion else "", "d e"),
+        "</div></a>",
     ])
 
 
