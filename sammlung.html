@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Meine Sammlung</title>
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;padding:16px;background:#0e1117;color:#eef;font-family:-apple-system,system-ui,sans-serif}
+main{max-width:720px;margin:auto}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:4px;margin-bottom:16px;border-radius:16px;background:#171b25}
+.tabs a{display:flex;align-items:center;justify-content:center;min-height:46px;border-radius:12px;color:#c9d0e0;font-size:17px;font-weight:600;text-decoration:none}
+.tabs a.an{background:#ffcb05;color:#111;font-weight:800}
+h1{margin:0 0 12px;font-size:28px}
+button,input{font-family:inherit}
+.sum{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding:16px;border-radius:16px;background:#ffcb05;color:#111}
+.sum small{display:block;font-size:14px;font-weight:600}
+.sum strong{display:block;font-size:32px;line-height:1.15;overflow-wrap:anywhere}
+.sum span{font-size:15px;font-weight:700;text-align:right;white-space:nowrap}
+.gelb{width:100%;min-height:50px;margin:10px 0 16px;border:1px solid #ffcb05;border-radius:14px;background:none;color:#ffcb05;font-size:17px;font-weight:700}
+#q{width:100%;padding:12px;margin-bottom:10px;border-radius:12px;border:1px solid #2a3040;background:#171b25;color:#eef;font-size:16px}
+.l{background:#171b25;border:1px solid #2a3040;border-radius:16px;overflow:hidden}
+.z{display:flex;width:100%;align-items:center;gap:12px;padding:12px 14px;border:0;border-top:1px solid #2a3040;background:none;color:#eef;text-align:left}
+.z:first-child{border-top:0}
+.z i{flex:none;min-width:42px;height:42px;padding:0 6px;border-radius:12px;background:#1f2533;color:#ffcb05;display:grid;place-items:center;font-style:normal;font-size:16px;font-weight:800}
+.z div{flex:1;min-width:0}
+.z b{display:block;font-size:16px;line-height:1.3;overflow-wrap:anywhere}
+.z small{display:block;margin-top:3px;color:#a2abc0;font-size:13px}
+.z strong{font-size:17px;white-space:nowrap}
+.leer{padding:26px 18px;text-align:center;color:#c9d0e0;line-height:1.5;background:#171b25;border:1px solid #2a3040;border-radius:16px;margin:0}
+.si{display:block;width:100%;min-height:44px;margin-top:14px;padding:10px 12px;border:0;background:none;color:#a2abc0;font-size:14px;line-height:1.4;text-align:center}
+.si.tun{border:1px solid #ffcb05;border-radius:14px;color:#ffcb05;font-weight:700;font-size:15px}
+.si.rot{border:1px solid #ff8a80;border-radius:14px;color:#ff8a80}
+#bd{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:8}
+.bb{position:fixed;left:0;right:0;bottom:0;z-index:9;max-width:520px;max-height:90vh;overflow-y:auto;margin:auto;padding:20px 16px calc(16px + env(safe-area-inset-bottom));background:#171b25;border-top:1px solid #2a3040;border-radius:20px 20px 0 0}
+.bb h2{margin:0 0 12px;font-size:23px}
+.bb label{display:block;color:#c9d0e0;font-size:15px;margin-bottom:12px}
+.bb input{display:block;width:100%;min-width:0;min-height:50px;margin-top:5px;padding:0 12px;border:1px solid #2a3040;border-radius:12px;background:#1f2533;color:#fff;font:600 18px -apple-system,system-ui,sans-serif;-webkit-appearance:none}
+.zwei{display:grid;grid-template-columns:1fr 1.4fr;gap:10px}
+.bb button{width:100%;min-height:52px;margin-top:6px;border:1px solid #2a3040;border-radius:12px;background:#1f2533;color:#fff;font-size:18px;font-weight:600}
+.bb .ok{border:0;background:#ffcb05;color:#111;font-weight:800}
+.bb .rot{color:#ff8a80}
+.bb .weg{border:0;background:none;color:#c9d0e0}
+.m{color:#ff8a80;font-size:15px;margin:0 0 6px}
+.m:empty{display:none}
+.bb p{color:#c9d0e0;line-height:1.45;margin:0 0 10px}
+</style>
+</head>
+<body>
+<main>
+<div class="tabs"><a href="./">eBay</a><a href="amazon.html">Amazon</a><a href="paypal.html">PayPal</a><a class="an" href="sammlung.html" aria-current="page">Sammlung</a></div>
+<h1>📦 Meine Sammlung</h1>
+<div class="sum"><div><small>Insgesamt bezahlt</small><strong id="su">0,00 €</strong></div><span id="an">0 Stück</span></div>
+<button class="gelb" id="neu">＋ Hinzufügen</button>
+<input id="q" placeholder="Suchen…" aria-label="Sammlung durchsuchen">
+<div class="l" id="l"></div>
+<p class="leer" id="le"></p>
+<button class="si" id="st" aria-live="polite"></button>
+</main>
+<div id="bd" hidden></div>
+<form class="bb" id="f" role="dialog" aria-labelledby="ft" hidden autocomplete="off">
+<h2 id="ft">Hinzufügen</h2>
+<label>Name<input id="n" maxlength="120" placeholder="z. B. Knock Out Kollektion"></label>
+<div class="zwei"><label>Anzahl<input id="a" inputmode="numeric" maxlength="5"></label>
+<label>Preis pro Stück in €<input id="p" inputmode="decimal" maxlength="12" placeholder="0,00"></label></div>
+<label>Gekauft am<input id="d" type="date"></label>
+<p class="m" id="m"></p>
+<button class="ok">Speichern</button>
+<button class="rot" id="lo" type="button">Löschen</button>
+<button class="weg" id="ab" type="button">Abbrechen</button>
+</form>
+<div class="bb" id="r" role="dialog" aria-labelledby="rt" hidden>
+<h2 id="rt">Automatisch speichern</h2>
+<p>Setz einmal deinen Schlüssel „melder-sammlung“ ein. Danach wird jede Änderung von allein in deinem privaten Ordner gesichert.</p>
+<input id="t" type="password" placeholder="github_pat_…" autocomplete="off" aria-label="Schlüssel">
+<p class="m" id="rm"></p>
+<button class="ok" id="ro">Speichern</button>
+<button class="weg" id="ra">Abbrechen</button>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const eur=c=>(c/100).toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';
+const gut=x=>x&&typeof x.id=='string'&&x.id&&Number.isFinite(x.z)&&(x.w===1||typeof x.n=='string'&&x.n.trim()&&Number.isInteger(x.a)&&x.a>0&&x.a<100000&&Number.isInteger(x.c)&&x.c>=0&&(x.d===''||/^\d{4}-\d\d-\d\d$/.test(x.d)));
+let alle=[], liste=[], wahl=null, sicher=false;
+const sichtbar=()=>{liste=alle.filter(x=>!x.w);};
+function laden(){
+  try{const a=JSON.parse(localStorage.getItem('sammlung')||'[]');alle=Array.isArray(a)?a.filter(gut):[];}catch(e){alle=[];}
+  sichtbar();
+}
+function sichern(neu){
+  try{localStorage.setItem('sammlung',JSON.stringify(neu));}catch(e){return false;}
+  alle=neu;sichtbar();
+  return true;
+}
+// "1.234,50", "12.5" und "12,50 €" in Cent; sonst null
+function cent(t){
+  t=t.replace(/[€\s]/g,'');
+  if(t==='') return 0;
+  if(t.includes(',')) t=t.replace(/\./g,'').replace(',','.');
+  else if(/^\d{1,3}(\.\d{3})+$/.test(t)) t=t.replace(/\./g,'');
+  return /^\d+(\.\d{0,2})?$/.test(t)?Math.round(+t*100):null;
+}
+function zeigen(){
+  const q=$('q').value.toLowerCase().trim();
+  const da=liste.map((x,i)=>[x,i]).filter(([x])=>x.n.toLowerCase().includes(q))
+    .sort((x,y)=>y[0].d.localeCompare(x[0].d)||y[1]-x[1]);
+  const stueck=liste.reduce((s,x)=>s+x.a,0);
+  $('su').textContent=eur(liste.reduce((s,x)=>s+x.a*x.c,0));
+  $('an').textContent=stueck.toLocaleString('de-DE')+' Stück';
+  $('q').hidden=liste.length<6&&!q;
+  $('l').hidden=!da.length;
+  $('le').hidden=!!da.length;
+  $('le').textContent=liste.length?'Nichts gefunden.':'Noch leer. Tippe auf „＋ Hinzufügen“ und trag dein erstes Teil ein.';
+  $('l').replaceChildren(...da.map(([x,i])=>{
+    const z=document.createElement('button'), neu=(e,t)=>{const y=document.createElement(e);y.textContent=t;return y;};
+    z.className='z';
+    const m=document.createElement('div'), teile=[];
+    if(x.d) teile.push(x.d.split('-').reverse().join('.'));
+    if(x.a>1) teile.push('je '+eur(x.c));
+    m.append(neu('b',x.n));
+    if(teile.length) m.append(neu('small',teile.join(' · ')));
+    z.append(neu('i',x.a+'×'),m,neu('strong',eur(x.a*x.c)));
+    z.onclick=()=>auf(i);
+    return z;
+  }));
+}
+function zu(){$('bd').hidden=$('f').hidden=$('r').hidden=true;document.body.style.overflow='';}
+function fenster(x){$('bd').hidden=x.hidden=false;document.body.style.overflow='hidden';}
+function auf(i){
+  wahl=i;sicher=false;
+  const h=new Date(), x=i===null?{n:'',a:1,c:null,d:[h.getFullYear(),String(h.getMonth()+1).padStart(2,'0'),String(h.getDate()).padStart(2,'0')].join('-')}:liste[i];
+  $('ft').textContent=i===null?'Hinzufügen':'Ändern';
+  $('n').value=x.n;$('a').value=x.a;$('d').value=x.d;
+  $('p').value=x.c===null?'':(x.c/100).toFixed(2).replace('.',',');
+  $('m').textContent='';
+  $('lo').hidden=i===null;$('lo').textContent='Löschen';
+  fenster($('f'));
+}
+$('neu').onclick=()=>auf(null);
+$('ab').onclick=$('ra').onclick=$('bd').onclick=zu;
+$('q').oninput=zeigen;
+$('f').onsubmit=e=>{
+  e.preventDefault();
+  const n=$('n').value.trim(), a=/^\d+$/.test($('a').value.trim())?+$('a').value:0, c=cent($('p').value);
+  const alt=wahl===null?null:liste[wahl];
+  const x={id:alt?alt.id:Date.now().toString(36)+Math.random().toString(36).slice(2,8),n,a,c,d:$('d').value,z:Math.max(Date.now(),alt?alt.z+1:0)};
+  const f=!n?'Bitte einen Namen eintragen.':!a?'Bei Anzahl bitte eine ganze Zahl ab 1 eintragen.':c===null?'Den Preis bitte so eintragen: 12,50':!gut(x)?'Bitte die Angaben prüfen.':'';
+  if(f){$('m').textContent=f;return;}
+  if(!sichern(alt?alle.map(y=>y.id==x.id?x:y):[...alle,x])){$('m').textContent='Der Browser konnte nicht speichern. Bist du im privaten Modus?';return;}
+  zu();zeigen();abgleich();
+};
+$('lo').onclick=()=>{
+  if(!sicher){sicher=true;$('lo').textContent='Wirklich löschen?';return;}
+  const w=liste[wahl];
+  sichern(alle.map(y=>y.id==w.id?{id:w.id,w:1,z:Math.max(Date.now(),w.z+1)}:y));zu();zeigen();abgleich();
+};
+// Automatisch speichern im privaten GitHub-Ordner
+const ORT='https://api.github.com/repos/MertkanBln/meine-sammlung', DATEI=ORT+'/contents/sammlung.json';
+let schluessel=null, laeuft=false, nochmal=false, geprueft=false;
+try{schluessel=localStorage.getItem('sammlungkey');}catch(e){}
+const ruf=(url,mehr)=>fetch(url,{cache:'no-store',...mehr,headers:{Authorization:'Bearer '+schluessel,Accept:'application/vnd.github+json'}});
+const packen=t=>{let s='';new TextEncoder().encode(t).forEach(b=>s+=String.fromCharCode(b));return btoa(s);};
+const auspacken=t=>new TextDecoder().decode(Uint8Array.from(atob(t.replace(/\s/g,'')),c=>c.charCodeAt(0)));
+function stand(text,art){$('st').textContent=text;$('st').className='si '+(art||'');}
+// je Eintrag gewinnt die neuere Fassung, so geht auf zwei Geräten nichts verloren
+function mischen(a,b){
+  const m=new Map();
+  [...a,...b].forEach(x=>{const y=m.get(x.id);if(!y||x.z>y.z)m.set(x.id,x);});
+  return [...m.values()].sort((x,y)=>x.id<y.id?-1:1);
+}
+class Halt extends Error{}
+async function runde(){
+  if(!geprueft){
+    const o=await ruf(ORT);
+    if(o.status==401) throw new Halt('schluessel');
+    if(o.status==403||o.status==404) throw new Halt('Der Ordner „meine-sammlung“ ist mit diesem Schlüssel nicht erreichbar. Antippen, um einen anderen einzusetzen.');
+    if(!o.ok) throw Error();
+    if((await o.json()).private!==true) throw new Halt('Der Ordner „meine-sammlung“ ist öffentlich. Bitte erst auf Private stellen, vorher speichere ich dort nichts.');
+    geprueft=true;
+  }
+  const g=await ruf(DATEI+'?t='+Date.now());
+  let fern=[], sha;
+  if(g.status==401) throw new Halt('schluessel');
+  if(g.ok){
+    const j=await g.json();
+    sha=j.sha;
+    try{fern=JSON.parse(auspacken(j.content));}catch(e){fern=null;}
+    if(!Array.isArray(fern)||!fern.every(gut)) throw new Halt('Die gespeicherte Liste ist nicht lesbar. Ich überschreibe sie nicht.');
+  }else if(g.status==403) throw new Halt('Beim Schlüssel fehlt das Recht „Contents: Read and write“. Antippen zum Ändern.');
+  else if(g.status!=404) throw Error();
+  const neu=mischen(alle,fern);
+  if(JSON.stringify(neu)!=JSON.stringify(alle)&&sichern(neu)) zeigen();
+  if(JSON.stringify(neu)==JSON.stringify(mischen(fern,[]))) return true;
+  const p=await ruf(DATEI,{method:'PUT',body:JSON.stringify({message:'Sammlung',content:packen(JSON.stringify(neu)),sha})});
+  if(p.status==409||p.status==422) return false;
+  if(p.status==401) throw new Halt('schluessel');
+  if(p.status==403||p.status==404) throw new Halt('Beim Schlüssel fehlt das Recht „Contents: Read and write“. Antippen zum Ändern.');
+  if(!p.ok) throw Error();
+  return true;
+}
+async function abgleich(){
+  if(!schluessel) return stand('☁️ Automatisch speichern einrichten','tun');
+  if(laeuft){nochmal=true;return;}
+  laeuft=true;
+  stand('Wird gespeichert …');
+  try{
+    let ok=false;
+    for(let i=0;i<4&&!ok;i++){if(i) await new Promise(f=>setTimeout(f,700*i));ok=await runde();}
+    if(!ok) throw Error();
+    stand('☁️ Automatisch gespeichert, '+new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr');
+  }catch(e){
+    if(e instanceof Halt&&e.message=='schluessel'){
+      schluessel=null;try{localStorage.removeItem('sammlungkey');}catch(x){}
+      stand('Der Schlüssel stimmt nicht oder ist abgelaufen. Antippen und neu einsetzen.','rot');
+    }else if(e instanceof Halt) stand(e.message,'rot');
+    else stand('Gerade keine Verbindung. Auf diesem Handy ist alles gespeichert. Antippen für neuen Versuch.','rot');
+  }
+  laeuft=false;
+  if(nochmal){nochmal=false;abgleich();}
+}
+$('st').onclick=()=>{
+  if(schluessel&&!$('st').textContent.includes('Schlüssel')) return abgleich();
+  $('t').value='';$('rm').textContent='';fenster($('r'));
+};
+$('ro').onclick=()=>{
+  const v=$('t').value.trim().replace(/^Bearer\s+/i,'');
+  if(!/^github_pat_\w{20,}$/.test(v)){$('rm').textContent='Der Schlüssel fängt mit github_pat_ an. Bitte ganz einsetzen.';return;}
+  schluessel=v;geprueft=false;$('t').value='';
+  try{localStorage.setItem('sammlungkey',v);}catch(e){}
+  zu();abgleich();
+};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&schluessel&&$('f').hidden) abgleich();});
+try{navigator.storage.persist();}catch(e){}
+addEventListener('storage',e=>{if(e.key=='sammlung'&&$('f').hidden){laden();zeigen();}});
+laden();zeigen();abgleich();
+</script>
+</body>
+</html>

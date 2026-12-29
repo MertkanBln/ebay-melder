@@ -724,7 +724,8 @@ def karte(a, bestes=False):
 jetzt = datetime.now(ZoneInfo("Europe/Berlin")).strftime("%d.%m.%Y %H:%M")
 # Reiter: nur für Seiten, die es im Repository gibt
 REITER = [("./", "eBay", None), ("amazon.html", "Amazon", "amazon.html"),
-          ("paypal.html", "PayPal", "paypal.html")]
+          ("paypal.html", "PayPal", "paypal.html"),
+          ("sammlung.html", "Sammlung", "sammlung.html")]
 REITER = [t for t in REITER if t[2] is None or os.path.exists(t[2])]
 
 
@@ -765,7 +766,7 @@ def reiter(aktiv):
     if len(REITER) < 2:
         return ""
     links = "".join(
-        f"<a href='{ziel}'" + (" class='an' aria-current='page'" if ziel == aktiv
+        f"<a href='{ziel}'" + (" style='font-size:14px'" if len(REITER) > 3 else "") + (" class='an' aria-current='page'" if ziel == aktiv
                                else "") + f">{text}</a>"
         for ziel, text, _ in REITER
     )
