@@ -15,6 +15,7 @@ concurrency: uebersicht
 jobs:
   bauen:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     environment:
       name: github-pages
     steps:
@@ -25,3 +26,9 @@ jobs:
           EBAY_CERT_ID: ${{ secrets.EBAY_CERT_ID }}
       - uses: actions/upload-pages-artifact@v3
       - uses: actions/deploy-pages@v4
+        id: erster
+        continue-on-error: true
+      - if: steps.erster.outcome == 'failure'
+        run: sleep 20
+      - if: steps.erster.outcome == 'failure'
+        uses: actions/deploy-pages@v4

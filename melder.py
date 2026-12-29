@@ -13,7 +13,7 @@ from zoneinfo import ZoneInfo
 
 import tippfehler as tipp
 from gemeinsam import (TIPP_ALLGEMEIN, TIPP_NAME, TIPP_WORTE, berichtigt, cm_produkt,
-                       ist_deal, namen_liste, push_modi, tippfehler)
+                       ist_deal, ist_neu, mit_auswahl, namen_liste, push_modi, tippfehler)
 
 # Nur Ersatz, falls produkte.txt fehlt. Neue Produkte bitte dort eintragen.
 SUCHEN = {
@@ -174,7 +174,8 @@ def gesamtpreis(a):
     preis = a.get("currentBidPrice") or a.get("price") or {}
     kosten = [float(o["shippingCost"]["value"])
               for o in a.get("shippingOptions") or []
-              if (o.get("shippingCost") or {}).get("value") is not None]
+              if (o.get("shippingCost") or {}).get("value") is not None
+              and o["shippingCost"].get("currency", "EUR") == "EUR"]
     return float(preis.get("value", 0)) + (min(kosten) if kosten else 0)
 
 
@@ -203,6 +204,8 @@ CM_NAMEN = None
 def cm_vergleich(a):
     """(Cardmarket-Preis, Gesamtpreis, ist Schnäppchen) oder None, wenn unklar"""
     global CM_NAMEN
+    if mit_auswahl(a):
+        return None
     if CM_NAMEN is None:  # Preise nur laden, wenn es wirklich etwas Neues gibt
         try:
             CM_NAMEN = namen_liste(abruf("https://mertkanbln.github.io/ebay-melder/"
@@ -212,14 +215,15 @@ def cm_vergleich(a):
             CM_NAMEN = {}
     p = cm_produkt(a.get("_richtig") or a["title"], CM_NAMEN) if CM_NAMEN else None
     versand = [o for o in a.get("shippingOptions") or []
-               if (o.get("shippingCost") or {}).get("value") is not None]
+               if (o.get("shippingCost") or {}).get("value") is not None
+              and o["shippingCost"].get("currency", "EUR") == "EUR"]
     if not p or not versand:
         return None
     wert, gesamt = p[2] / 100, gesamtpreis(a)
     auktion = "AUCTION" in a.get("buyingOptions", [])
     if gesamt / wert > 4 or not auktion and gesamt / wert < 0.4:
         return None
-    return wert, gesamt, not auktion and ist_deal(gesamt, wert)
+    return wert, gesamt, not auktion and ist_neu(a) and ist_deal(gesamt, wert)
 
 
 def beschreibe(name, a):
@@ -229,7 +233,8 @@ def beschreibe(name, a):
     wert = float(preis.get("value", 0))
     kosten = [float(o["shippingCost"]["value"])
               for o in a.get("shippingOptions") or []
-              if (o.get("shippingCost") or {}).get("value") is not None]
+              if (o.get("shippingCost") or {}).get("value") is not None
+              and o["shippingCost"].get("currency", "EUR") == "EUR"]
     if kosten:
         porto = min(kosten)
         titel = f"{name}: {geld(wert + porto)} gesamt"

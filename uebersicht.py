@@ -8,7 +8,7 @@ import markt
 import tippfehler as tipp
 from vergleich import vergleiche
 from gemeinsam import (AMAZON, TIPP_ALLGEMEIN, TIPP_NAME, TIPP_WORTE, berichtigt, cm_produkt,
-                       ist_deal, namen_liste, tippfehler)
+                       ist_deal, ist_neu, mit_auswahl, namen_liste, tippfehler)
 
 
 def abruf(url, daten=None, kopf=None):
@@ -85,6 +85,24 @@ KOPF = {
     "X-EBAY-C-ENDUSERCTX": "contextualLocation=country%3DDE%2Czip%3D10115",
 }
 BASIS = "https://api.ebay.com/buy/browse/v1/item_summary/search?"
+
+
+def ebay_rest():
+    """Wie viele Abfragen eBay heute noch erlaubt, None wenn unbekannt"""
+    try:
+        antwort = abruf("https://api.ebay.com/developer/analytics/v1_beta/rate_limit/"
+                        "?api_name=browse&api_context=buy", kopf=KOPF)
+        raten = [r for l in antwort["rateLimits"] for x in l["resources"]
+                 if x["name"] == "buy.browse" for r in x["rates"]]
+        print("eBay-Abfragen heute übrig:", raten[0]["remaining"], "von", raten[0]["limit"])
+        return raten[0]["remaining"]
+    except Exception as fehler:  # nur zur Vorsorge, darf nie stören
+        print("eBay-Limit unbekannt:", repr(fehler)[:100])
+        return None
+
+
+REST = ebay_rest()
+KNAPP = REST is not None and REST < 900  # dann haben die Pushs Vorrang
 
 gruppen = {}
 cardmarket = {}
@@ -246,6 +264,8 @@ CM_NAMEN = namen_liste(preise)
 
 def cm_vergleich(a, gesamt, auktion, porto):
     """Zeile für die Karte und Ersparnis in Prozent"""
+    if mit_auswahl(a):
+        return "", "", "", False
     p = cm_produkt(a.get("_richtig") or a["title"], CM_NAMEN)
     if not p:
         return "", "", "", False
@@ -265,7 +285,7 @@ def cm_vergleich(a, gesamt, auktion, porto):
         zusatz = f"<b class='gu'>{in_euro(weniger)} günstiger</b>"
     else:
         zusatz = f"<b>{in_euro(-weniger)} teurer</b>"
-    deal = not auktion and ist_deal(gesamt, wert)
+    deal = not auktion and ist_neu(a) and ist_deal(gesamt, wert)
     return (zeile + zusatz + "</div>", "" if auktion else f"{weniger / wert:.3f}", in_euro(wert),
             deal)
 
@@ -1056,8 +1076,8 @@ VERGLEICH = [], {}  # Amazon-Zeilen und ihre eBay-Angebote, auch für den Reiter
 
 def ebay_vergleich(seite):
     """Günstigster deutscher Sofort-Kauf je Amazon-Artikel, {} wenn nicht geprüft"""
-    if len(lade_produkte()) > 9:  # sonst reicht das Tageslimit von eBay nicht für die Pushs
-        print("Amazon-Vergleich pausiert, weil viele Suchen laufen")
+    if KNAPP or len(lade_produkte()) > 9:  # sonst reicht das Tageslimit von eBay nicht für die Pushs
+        print("Amazon-Vergleich pausiert, damit genug Abfragen für die Pushs bleiben")
         return {}
 
     try:
@@ -1663,7 +1683,7 @@ def guenstigstes(angebote):
         porto = versand(a)
         land = (a.get("itemLocation") or {}).get("country", "")
         if ("AUCTION" in a.get("buyingOptions", []) or porto is None
-                or land not in EU or not a.get("price")
+                or land not in EU or not a.get("price") or mit_auswahl(a) or not ist_neu(a)
                 or any(re.search(m, a["title"], re.IGNORECASE) for m in AUSBLENDEN)):
             continue
         werte.append((float(a["price"]["value"]) + porto, a["itemId"]))
@@ -1913,7 +1933,7 @@ if os.path.exists("_site/markt.html"):
                        separators=(",", ":")).replace("<", chr(92) + "u003c")
     if preise:
         try:
-            guenstig.baue(preise, abruf, SEITE, suche_guenstig if len(lade_produkte()) <= 8 else None,
+            guenstig.baue(preise, abruf, SEITE, suche_guenstig if len(lade_produkte()) <= 8 and not KNAPP else None,
                           *VERGLEICH)
         except Exception as fehler:
             print("Günstig übersprungen:", repr(fehler)[:200])

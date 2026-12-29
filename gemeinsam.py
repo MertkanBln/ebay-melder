@@ -120,6 +120,16 @@ def cm_produkt(titel, CM_NAMEN):
     return CM_NAMEN.get(name + ende + (" 18 boosters" if klein else ""))
 
 
+def mit_auswahl(a):
+    """Angebot mit Varianten: der Preis gilt nur für die billigste Auswahl"""
+    return bool(a.get("itemGroupType") or a.get("itemGroupHref") or a.get("priceDisplayCondition"))
+
+
+def ist_neu(a):
+    """eBay-Zustand 1000 bis 1999 ist neu. Ohne Angabe gilt das Angebot als neu."""
+    return str(a.get("conditionId") or "1000").startswith("1")
+
+
 def ist_deal(gesamt, wert):
     """Mindestens 20 % günstiger, aber nicht unglaubwürdig billig"""
     return 0.4 <= gesamt / wert <= 1 - DEAL
