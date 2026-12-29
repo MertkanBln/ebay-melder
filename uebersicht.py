@@ -3,6 +3,7 @@ import urllib.error, urllib.parse, urllib.request
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
+from vergleich import vergleiche
 from gemeinsam import (AMAZON, TIPP_ALLGEMEIN, TIPP_NAME, TIPP_WORTE, berichtigt, cm_produkt,
                        ist_deal, namen_liste, tippfehler)
 
@@ -896,6 +897,30 @@ def zeitpunkt(wort, datum, klasse):
 
 
 AUSBLENDEN = lade_wert("AUSBLENDEN", [])
+
+
+def ebay_vergleich(seite):
+    """Günstigster deutscher Sofort-Kauf je Amazon-Artikel, {} wenn nicht geprüft"""
+    if len(lade_produkte()) > 9:  # sonst reicht das Tageslimit von eBay nicht für die Pushs
+        print("Amazon-Vergleich pausiert, weil viele Suchen laufen")
+        return {}
+
+    def suche(begriff, ab, start):
+        return abruf(BASIS + urllib.parse.urlencode({
+            "q": begriff, "sort": "price", "limit": 200, "offset": start,
+            "filter": f"price:[{ab}..5000],priceCurrency:EUR,"
+                      "buyingOptions:{FIXED_PRICE},conditions:{NEW}",
+        }), kopf=KOPF)
+
+    try:
+        zeilen = re.search(r"const R=`(.*?)`", seite, re.DOTALL)[1].strip().splitlines()
+        werte = {p[0]: p[2] / 100 for p in (preise or {"p": []})["p"]}
+        beste = vergleiche(zeilen, suche, {a: werte[n] for a, n in AMAZON.items() if n in werte})
+    except Exception as fehler:  # der Vergleich darf die Seite nie aufhalten
+        print("Amazon-Vergleich übersprungen:", repr(fehler))
+        return {}
+    print("Amazon-Vergleich:", sum(map(bool, beste.values())), "von", len(zeilen), "mit eBay-Preis")
+    return beste
 LAENDER = {
     "DE": "Deutschland", "AT": "Österreich", "FR": "Frankreich",
     "IT": "Italien", "ES": "Spanien", "NL": "Niederlande", "BE": "Belgien",
@@ -1643,7 +1668,9 @@ for ziel, _, datei in REITER:
                                 + "</head>", 1)
         inhalt = inhalt.replace("</body>", MENUE + "</body>", 1)
         if fest:
-            inhalt = inhalt.replace("</head>", f"<script>window.CMI={json.dumps(AMAZON)}</script></head>", 1)
+            daten = json.dumps(ebay_vergleich(inhalt)).replace("<", chr(92) + "u003c")
+            inhalt = inhalt.replace("</head>", f"<script>window.CMI={json.dumps(AMAZON)};"
+                                    f"window.EB={daten};window.EBZ={BAU}</script></head>", 1)
         with open("_site/" + datei, "w", encoding="utf-8") as f:
             f.write(inhalt)
 with open("_site/index.html", "w", encoding="utf-8") as f:

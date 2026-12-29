@@ -25,13 +25,20 @@ h3{margin:6px 5px;font-size:14px;font-weight:600;flex:1;overflow-wrap:anywhere;h
 .ok{width:36px;border-radius:11px;background:var(--bg);font-size:19px}.done .top{filter:grayscale(1);opacity:.55}.done .ok{background:#22b573;color:#fff}
 .done a.go{background:var(--bg);color:var(--ink)}
 .deu{display:flex;align-items:center;justify-content:center;min-height:40px;margin:0 0 6px;border-radius:11px;background:var(--bg);color:var(--ink);font-size:13px;font-weight:600;text-decoration:none}
+.eb{display:block;width:100%;min-height:52px;margin:0 0 6px;padding:8px 10px;border-radius:11px;background:var(--bg);text-align:left;font-size:12px;font-weight:500;line-height:1.4;color:var(--mute)}.eb *{pointer-events:none}.eb b{display:block;font-size:14px;color:#7fd6a8}.eb.we b{color:#ff9d8f}.eb.gl b,.eb.nix b{color:var(--ink)}
+dialog{box-sizing:border-box;width:100%;max-width:520px;max-height:92vh;margin:auto auto 0;padding:18px 14px calc(8px + env(safe-area-inset-bottom));border:0;border-top:1px solid #34344e;border-radius:22px 22px 0 0;background:#191926;color:var(--ink);overflow-y:auto}dialog::backdrop{background:#000a}
+dialog h2{margin:0;font-size:20px;line-height:1.25}dialog p{margin:3px 0 12px;font-size:14px;color:#b4b4c8;line-height:1.45}.vg{display:grid;grid-template-columns:1fr 1fr;gap:10px}.vg>div{display:flex;flex-direction:column;min-width:0;padding:10px;border-radius:16px;background:#0d0d15}
+.vg img,.vg svg{display:block;width:100%;height:104px;border-radius:12px;background:#fff;object-fit:contain}.vg h4{margin:10px 0 2px;font-size:14px;color:#ffd814}.vg div+div h4{color:#7fb4ff}.vg strong{font-size:23px;font-weight:800}.vg p{flex:1;margin:4px 0 12px;font-size:13px}
+.vg a{display:flex;align-items:center;justify-content:center;min-height:46px;border-radius:12px;background:#ffd814;color:#14142b;font-size:15px;font-weight:800;text-decoration:none;text-align:center}.vg div+div a{background:none;border:1px solid #7fb4ff;color:#cfe1ff}
+.erg{margin:12px 0;padding:12px;border-radius:14px;background:#123324;text-align:center;font-size:18px;font-weight:800;color:#7fd6a8}.erg.we{background:#3a1d20;color:#ff9d8f}.erg.gl{background:#0d0d15;color:var(--ink)}dialog .ti{padding:10px 12px;border-radius:12px;background:#0d0d15;overflow-wrap:anywhere}.ti b{color:var(--ink)}dialog .ac{color:#ffcb05}
+dialog button{display:block;width:100%;min-height:48px;background:none;font-size:16px;color:#b4b4c8}
 footer{color:var(--mute);font-size:13px;margin-top:20px}footer a{color:inherit}
 </style></head><body><main>
 <div class="tabs"><a href="./">eBay</a><a class="an" href="amazon.html" aria-current="page">Amazon</a></div>
 <header class="hero"><h1>Pokémon Einladungen</h1><p id="stat"></p><div class="track"><div id="bar"></div></div></header>
 <nav><input type="search" id="q" placeholder="Artikel suchen" aria-label="Artikel suchen"><div class="chips" id="st"></div><div class="chips" id="sets"></div></nav>
-<div id="list"></div>
-<footer>Deutsche Artikel laut <a href="https://boostercheck.de/amazon-einladungen" target="_blank" rel="noopener">Boostercheck</a> (26.12.2026). Preise können abweichen. Prüfe, ob Amazon selbst verkauft. „Deutsche Preise“ öffnet Cardmarket mit deutschen Angeboten.</footer>
+<div id="list"></div><dialog id="dl" aria-labelledby="vn"><h2 id="vn"></h2><p id="vs"></p><div class="vg"><div><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 22l26 13v30L50 78 24 65V35z" fill="#dfe4ee" stroke="#9aa4b8" stroke-width="2"/><path d="M24 35l26 13 26-13M50 48v30" fill="none" stroke="#9aa4b8" stroke-width="2"/></svg><h4>Amazon</h4><strong id="vp"></strong><p>Per Einladung</p><a id="va" target="_blank" rel="noopener">Anfragen</a></div><div><img id="vb" alt=""><h4>Günstigstes bei eBay</h4><strong id="ve"></strong><p id="vv"></p><a id="vu" target="_blank" rel="noopener">Angebot ansehen</a></div></div><div class="erg" id="vr"></div><p class="ti"><b>Titel bei eBay:</b> <span id="vt"></span></p><p class="ac" id="vw">⚠️ Auffällig günstig. Schau dir das Angebot genau an.</p><p id="vz"></p><button id="vx">Schließen</button></dialog>
+<footer>Deutsche Artikel laut <a href="https://boostercheck.de/amazon-einladungen" target="_blank" rel="noopener">Boostercheck</a> (26.12.2026). Preise können abweichen. Prüfe, ob Amazon selbst verkauft. eBay: günstigster neuer Sofort-Kauf mit „Deutsch“ im Titel, Versand eingerechnet, stündlich geprüft. „Cardmarket“ öffnet dort die deutschen Angebote.</footer>
 </main><script>
 const S={D:"Delta-Herrschaft",J:"30 Jahre",N:"Dunkelnacht",W:"Wachsendes Chaos",O:"Optimale Ordnung",E:"Erhabene Helden",F:"Fatale Flammen",M:"Mega-Entwicklung",P:"Prismatische Entwicklungen",T:"Stürmische Funken",Z:"Maskerade im Zwielicht",X:"Weitere"};
 // Neue Artikel: Preis|Amazon-Nummer|Set|Name
@@ -106,14 +113,36 @@ if(!d._alle){R.forEach(r=>d[r[1]]=true);d._alle=true;save()}
 const $=i=>document.getElementById(i);let st="all",set="";
 const H={J:48,D:265,N:235,W:350,O:145,E:25,F:8,M:190,P:310,T:58,Z:170,X:210};
 function chips(el,list,cur){$(el).innerHTML=list.map(([k,v])=>`<button data-k="${k}" aria-pressed="${k==cur}">${v}</button>`).join("")}
+// Günstigster deutscher Sofort-Kauf bei eBay, wird stündlich beim Bauen der Seite eingesetzt
+const EB=window.EB||{}, E=x=>x.toFixed(2).replace(".",",")+" €";
+const stufe=(m,p)=>Math.abs(m)<p*.03?"gl":m>0?"":"we";
+const ebk=([p,a])=>{const x=EB[a];
+  if(x===undefined) return `<div class="eb nix">🇩🇪 eBay<b>Gerade nicht geprüft</b></div>`;
+  if(!x) return `<div class="eb nix">🇩🇪 eBay<b>Kein sicheres Angebot</b></div>`;
+  const m=x.g-p, k=stufe(m,p);
+  return `<button class="eb ${k}" data-eb="${a}"><span>🇩🇪 eBay ab ${E(x.g)} ›</span><b>${k=="gl"?"etwa gleich":E(Math.abs(m))+(m>0?" mehr als Amazon":" weniger als Amazon")}</b></button>`};
+function zeig(a){
+  const r=R.find(z=>z[1]==a), x=EB[a], p=+r[0], m=x.g-p, k=stufe(m,p), dl=$("dl");
+  const t=(id,w)=>{$(id).textContent=w};
+  t("vn",r[3]);t("vs",S[r[2]]+" · 🇩🇪 Deutsch");t("vp",E(p));t("ve",E(x.g));
+  t("vv",(x.v?E(x.g-x.v)+" + "+E(x.v)+" Versand":"Versand gratis")+" · Sofort-Kauf · "+(new Intl.DisplayNames(["de"],{type:"region"}).of(x.l)));
+  $("vb").hidden=!x.b;$("vb").src=x.b||"data:,";
+  $("va").href="https://www.amazon.de/dp/"+a;$("va").onclick=()=>{d[a]=true;save();setTimeout(draw,300)};
+  $("vu").href=/^https:\/\/www\.ebay\.de\//.test(x.u)?x.u:"https://www.ebay.de/";
+  $("vr").className="erg "+k;t("vr",k=="gl"?"Beide kosten etwa gleich viel":(m>0?"Amazon":"eBay")+" ist "+E(Math.abs(m))+" günstiger");
+  t("vt",x.t);$("vw").hidden=!x.w;
+  t("vz","Stand "+new Date(EBZ*1000).toLocaleString("de-DE",{day:"numeric",month:"numeric",hour:"2-digit",minute:"2-digit",timeZone:"Europe/Berlin"})+" Uhr. Das Angebot kann inzwischen verkauft sein. Amazon-Preis ohne Versand.");
+  dl.showModal();dl.scrollTop=0;
+}
+$("vx").onclick=()=>$("dl").close();$("dl").onclick=e=>{if(e.target==$("dl")) $("dl").close()};
 function draw(){const q=$("q").value.toLowerCase().trim();
 chips("st",[["all","Alle"],["open","Offen"],["done","Angefragt"]],st);
 chips("sets",[["","Alle Sets"],...Object.entries(S)],set);
 $("list").innerHTML=R.filter(([p,a,s,n])=>!(st=="open"&&d[a]||st=="done"&&!d[a]||set&&s!=set)&&(n+" "+S[s]).toLowerCase().includes(q))
-.map(([p,a,s,n])=>`<article class="${d[a]?"done":""}" style="--h:${H[s]}"><div class="top"><span>${S[s]}</span><b>${p.replace(".",",")} €</b></div><h3>${n}</h3>${window.CMI&&CMI[a]?`<a class="deu" href="https://www.cardmarket.com/de/Pokemon/Products?idProduct=${CMI[a]}&language=3" target="_blank" rel="noopener">🇩🇪 Deutsche Preise ›</a>`:""}<div class="act"><a class="go" href="https://www.amazon.de/dp/${a}" target="_blank" rel="noopener" data-go="${a}">${d[a]?"✓ Angehakt":"Anfragen"}</a><button class="ok" data-a="${a}" aria-pressed="${!!d[a]}" aria-label="${n}, ${S[s]}: als angefragt markieren">✓</button></div></article>`).join("")||"<p>Keine Artikel für diese Auswahl.</p>";
+.map(([p,a,s,n])=>`<article class="${d[a]?"done":""}" style="--h:${H[s]}"><div class="top"><span>${S[s]}</span><b>${p.replace(".",",")} €</b></div><h3>${n}</h3>${ebk([p,a])}${window.CMI&&CMI[a]?`<a class="deu" href="https://www.cardmarket.com/de/Pokemon/Products?idProduct=${CMI[a]}&language=3" target="_blank" rel="noopener">🇩🇪 Cardmarket ›</a>`:""}<div class="act"><a class="go" href="https://www.amazon.de/dp/${a}" target="_blank" rel="noopener" data-go="${a}">${d[a]?"✓ Angehakt":"Anfragen"}</a><button class="ok" data-a="${a}" aria-pressed="${!!d[a]}" aria-label="${n}, ${S[s]}: als angefragt markieren">✓</button></div></article>`).join("")||"<p>Keine Artikel für diese Auswahl.</p>";
 const c=R.filter(r=>d[r[1]]).length;$("bar").style.width=c/R.length*100+"%";$("stat").textContent=c+" von "+R.length+" angefragt"}
 function pick(el,f){$(el).onclick=e=>{const k=e.target.dataset.k;if(k===undefined)return;const x=$(el).scrollLeft;f(k);draw();$(el).scrollLeft=x}}
 pick("st",k=>st=k);pick("sets",k=>set=k);
-$("list").onclick=e=>{const {a,go}=e.target.dataset;if(a){d[a]=!d[a];save();draw()}else if(go){d[go]=true;save();setTimeout(draw,300)}};
+$("list").onclick=e=>{const {a,go,eb}=e.target.dataset;if(eb)return zeig(eb);if(a){d[a]=!d[a];save();draw()}else if(go){d[go]=true;save();setTimeout(draw,300)}};
 $("q").oninput=draw;draw();
 </script></body></html>
