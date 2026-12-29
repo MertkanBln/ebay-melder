@@ -1,0 +1,53 @@
+name: Push einstellen
+
+on:
+  workflow_dispatch:
+    inputs:
+      modus:
+        type: choice
+        options: [alle, deals, aus]
+        required: true
+      name:
+        type: string
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: produkte
+
+jobs:
+  einstellen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - env:
+          MODUS: ${{ inputs.modus }}
+          NAME: ${{ inputs.name }}
+        run: |
+          python3 - <<'PY'
+          import os
+          modus, name = os.environ["MODUS"], os.environ["NAME"].strip().lower()
+          neu = []
+          for zeile in open("produkte.txt", encoding="utf-8-sig").read().splitlines():
+              kern = zeile.removeprefix("#pause ")
+              teile = [t.strip() for t in kern.split("|")]
+              if teile[0].lower() == name and not kern.startswith("#"):
+                  teile = [t for t in teile if not t.startswith("push=")]
+                  if modus != "alle":
+                      teile.append("push=" + modus)
+                  zeile = zeile[:len(zeile) - len(kern)] + " | ".join(teile)
+              neu.append(zeile)
+          open("produkte.txt", "w", encoding="utf-8").write("\n".join(neu) + "\n")
+          PY
+          git config user.name "melder"
+          git config user.email "melder@users.noreply.github.com"
+          git add produkte.txt
+          git diff --cached --quiet || git commit -m "Push eingestellt"
+          for i in 1 2 3 4 5; do
+            git pull --rebase && git push && break
+            sleep 3
+          done
