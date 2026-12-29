@@ -116,6 +116,8 @@ def tempo(rest, suchen):
 
 REST = ebay_rest()
 TEMPO = tempo(REST, len(lade_produkte()))
+if os.environ.get("FRISCH") == "true" and TEMPO:  # von Hand gestartet: sofort neu suchen
+    TEMPO = 1
 if REST:
     print(f"eBay-Abfragen übrig: {REST[0]}, neue Zählung in {REST[1]:.1f} Std, Preise alle {TEMPO} Min")
 

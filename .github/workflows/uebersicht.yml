@@ -2,6 +2,11 @@ name: Uebersicht
 
 on:
   workflow_dispatch:
+    inputs:
+      frisch:
+        description: Preise sofort neu suchen
+        type: boolean
+        default: false
   schedule:
     - cron: "23 * * * *"
 
@@ -24,6 +29,7 @@ jobs:
         env:
           EBAY_APP_ID: ${{ secrets.EBAY_APP_ID }}
           EBAY_CERT_ID: ${{ secrets.EBAY_CERT_ID }}
+          FRISCH: ${{ inputs.frisch }}
       - uses: actions/upload-pages-artifact@v3
       - uses: actions/deploy-pages@v4
         id: erster

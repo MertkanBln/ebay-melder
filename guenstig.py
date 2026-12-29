@@ -196,7 +196,11 @@ def baue(preise, abruf, seite, suche, minuten, zeilen, treffer, zeit):
         alt = {"zeit": 0, "sets": []}
     if time.time() - alt["zeit"] > minuten * 60 and suche:
         try:
+            davor = {(x["k"], x["nr"]): (x["g"], x["u"]) for x in alt["sets"]}
             alt = {"zeit": int(time.time()), "sets": neu_suchen(preise, arten, suche)}
+            jetzt = {(x["k"], x["nr"]): (x["g"], x["u"]) for x in alt["sets"]}
+            print("Günstig: seit der letzten Suche geändert:",
+                  sum(davor.get(k) != w for k, w in jetzt.items()), "von", len(jetzt))
         except Exception as fehler:
             print("Günstig, Suche übersprungen:", repr(fehler)[:120])
     if time.time() - alt["zeit"] > 5.5 * 3600:  # zu alt, dann lieber nichts zeigen
