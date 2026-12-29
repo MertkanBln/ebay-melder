@@ -124,3 +124,52 @@ def verbessert(titel, liste):
     for falsch, ziel in liste:
         titel = re.sub(rf"(?<!\w){re.escape(falsch)}(?!\w)", ziel, titel)
     return titel
+
+
+# --- Allgemeine Suche nach Vertippern, auch bei Set- und Produktnamen ---
+# Richtig: so schreiben es Verkäufer oft falsch. Formen ohne Umlaut fehlen, die findet eBay selbst.
+VERTIPPER = {
+    "Display": "Dispaly Displya Dsiplay Disply Diplay Displey",
+    "Kollektion": "Kolektion Kollektoin Kollketion Kollekion Kolletion Kollektin",
+    "Collection": "Colection Collecton Collektion Collcetion",
+    "Booster": "Boster Bosster Boosster Boostr",
+    "Trainer": "Tranier Trianer Trainr Triner",
+    "Flammen": "Flamen Flammn", "Fatale": "Fatle Fattale",
+    "Stürmische": "Stürmsche Stürmiche Strümische", "Funken": "Funkn",
+    "Prismatische": "Prismatsche Prismatiche Prismatishe", "Entwicklung": "Entwiklung Entwicklug Entwickung",
+    "Entwicklungen": "Entwiklungen Entwickungen Entwicklugen",
+    "Karmesin": "Karmesien Karmsin Kamesin Karmisin", "Purpur": "Pupur Purpru",
+    "Reisegefährten": "Reisegefärten Reisgefährten Reisegefährtn", "Rivalen": "Rivallen Rivaln Riwalen",
+    "Herrschaft": "Herschaft Herrschaf Herrschft", "Dunkelnacht": "Dunkelnach Dunklenacht",
+    "Obsidianflammen": "Obsidianflamen Obsidanflammen", "Stellarkrone": "Stelarkrone Stellerkrone",
+    "Paradoxrift": "Paradoxriff Paradoxrif", "Maskerade": "Maskarade Maskerad",
+    "Zwielicht": "Zwilicht Zwielich", "Schicksale": "Schiksale Schicksaale",
+    "Gewalten": "Gewallten", "Erhabene": "Erhabne Erhabende", 
+    "Optimale": "Optmale Optimle", "Wachsendes": "Waschendes Wachsends",
+    "Glurak": "Glurack Gluark Glurk", "Pikachu": "Pickachu Pikatchu Pikachuu",
+    "Charizard": "Charizad Charizrad Charzard", "Rayquaza": "Raquaza Rayquasa",
+}
+MEHR_POKEMON = "Pokmeon Pokemom Pokemonn Pokenon Poekmon Pokimon Pokeom".split()
+WARE = "(Display,Booster,Box,Tin)"
+VERSIEGELT = re.compile(r"display|boost|bost|box|\btins?\b|bundle|blister|[ck]ol+[a-z]*[kc][a-z]*n\b|premium|ttb|etb", re.I)
+
+
+def pakete():
+    """[(Suchbegriff, {falsch: richtig})], jeder höchstens 100 Zeichen lang, immer gleich eingeteilt"""
+    fertig = []
+
+    def packe(paare, vorn, hinten):
+        platz, jetzt = 100 - len(vorn) - len(hinten) - 4, {}
+        for falsch, wort in paare:
+            if jetzt and len(",".join([*jetzt, falsch])) > platz:
+                fertig.append((f"{vorn} ({','.join(jetzt)}) {hinten}".strip(), jetzt))
+                jetzt = {}
+            jetzt[falsch] = wort
+        fertig.append((f"{vorn} ({','.join(jetzt)}) {hinten}".strip(), jetzt))
+
+    ware = ("Display", "Kollektion", "Collection", "Booster", "Trainer")
+    alle = [(f, w, i) for w, fs in VERTIPPER.items() for i, f in enumerate(fs.split())]
+    packe([(f, "Pokemon") for f in MEHR_POKEMON], "", "(Display,Tin,Kollektion,Booster,Box)")
+    packe([(f, w) for f, w, _ in alle if w in ware], "Pokemon", "")
+    packe([(f, w) for f, w, _ in alle if w not in ware], "Pokemon", WARE)
+    return fertig

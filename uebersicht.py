@@ -172,6 +172,50 @@ for name, begriff, worte in auftraege:
             schon_da.add(a["itemId"])
             gruppen.setdefault(name, {})[a["itemId"]] = a
 
+
+def tipp_pakete():
+    """Allgemeine Tippfehler-Suchen: je Bau ein paar neue, der Rest kommt vom letzten Mal.
+    eBay erlaubt höchstens 6 Stunden alte Angebote, hier gelten 5."""
+    jetzt, pakete = int(time.time()), dict(tipp.pakete())
+    try:
+        alt = abruf(f"https://mertkanbln.github.io/ebay-melder/tipp.json?t={jetzt}")
+        alt = {b: x for b, x in alt.items() if b in pakete and jetzt - x["zeit"] < 5 * 3600}
+    except Exception:
+        alt = {}
+    faellig = sorted((b for b in pakete if b not in alt or jetzt - alt[b]["zeit"] > 2.5 * 3600),
+                     key=lambda b: alt[b]["zeit"] if b in alt else 0)
+    for b in faellig[:5] if TEMPO else []:
+        try:
+            l = abruf(BASIS + urllib.parse.urlencode({
+                "q": b, "sort": "newlyListed", "limit": 200,
+                "filter": "buyingOptions:{FIXED_PRICE|AUCTION}"}), kopf=KOPF).get("itemSummaries", [])
+        except OSError as fehler:
+            print("Tippfehler-Paket übersprungen:", fehler)
+            continue
+        alt[b] = {"zeit": jetzt, "l": [a for a in l if berichtigt(a["title"], pakete[b])
+                                       and tipp.VERSIEGELT.search(berichtigt(a["title"], pakete[b]))]}
+    os.makedirs("_site", exist_ok=True)
+    with open("_site/tipp.json", "w", encoding="utf-8") as f:
+        json.dump(alt, f, ensure_ascii=False, separators=(",", ":"))
+    zahl = 0
+    for b, x in alt.items():
+        for a in x["l"]:
+            ende = a.get("itemEndDate")
+            if a["itemId"] in schon_da or (ende and ende < time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime())):
+                continue
+            a["_fehler"] = tipp.fehler(a["title"], pakete[b])
+            a["_richtig"] = tipp.verbessert(a["title"], a["_fehler"])
+            schon_da.add(a["itemId"])
+            gruppen.setdefault(TIPP_NAME, {})[a["itemId"]] = a
+            zahl += 1
+    print("Tippfehler-Pakete:", len(alt), "von", len(pakete), "geladen,", zahl, "Angebote")
+
+
+try:
+    tipp_pakete()
+except Exception as fehler:  # darf die Seite nie aufhalten
+    print("Tippfehler-Pakete übersprungen:", repr(fehler)[:120])
+
 # --- Nicht mehr online: gespeichert werden nur Artikelnummer, Produkt, Datum ---
 SEITE = "https://mertkanbln.github.io/ebay-melder/"
 ARTIKEL = "https://api.ebay.com/buy/browse/v1/item/"

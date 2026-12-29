@@ -359,10 +359,18 @@ def stelle_wecker(token, stand, minuten):
     return anzahl
 
 
+TIPP_JE_STUNDE = 5  # schont das Tageslimit von eBay
+
+
 def tippfehler_suchen():
     """Einmal pro Stunde: Angebote mit vertippten Titeln, z. B. Pokemn"""
     auftraege = [(TIPP_NAME, TIPP_ALLGEMEIN, TIPP_WORTE)]
     auftraege += [(name, *tippfehler(begriff)) for name, begriff, _ in PRODUKTE]
+    # dazu reihum einige allgemeine Suchen nach falsch geschriebenen Sets und Produkten
+    pakete, nr = tipp.pakete(), stand.get("tipp_nr", 0)
+    dran = [pakete[(nr + i) % len(pakete)] for i in range(TIPP_JE_STUNDE)]
+    auftraege += [(TIPP_NAME, *p) for p in dran]
+    stand["tipp_nr"] = (nr + TIPP_JE_STUNDE) % len(pakete)
     bekannt, dabei = set(stand.get("tippsuchen", [])), []
     for name, begriff, worte in auftraege:
         if not begriff or begriff in dabei:
@@ -370,6 +378,8 @@ def tippfehler_suchen():
         dabei.append(begriff)
         for a in suche(token, begriff):
             if not berichtigt(a["title"], worte) or unpassend(a["title"]):
+                continue
+            if name == TIPP_NAME and not tipp.VERSIEGELT.search(berichtigt(a["title"], worte)):
                 continue
             a["_fehler"] = tipp.fehler(a["title"], worte)
             a["_richtig"] = tipp.verbessert(a["title"], a["_fehler"])
@@ -380,7 +390,8 @@ def tippfehler_suchen():
             stand["ids"].append(a["itemId"])
             if begriff in bekannt:  # beim allerersten Mal nur merken
                 meldungen.append((name, a))
-    stand["tippsuchen"] = dabei
+    ruhend = {p[0] for p in pakete} & bekannt  # heute schon gesucht, nur gerade nicht dran
+    stand["tippsuchen"] = dabei + sorted(ruhend - set(dabei))
     stand["tipp_zeit"] = int(time.time())
 
 
