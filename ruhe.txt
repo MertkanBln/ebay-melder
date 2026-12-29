@@ -2,4 +2,3 @@
 # Schreib unten eine Zeile, zum Beispiel  0-8  oder  4-11  oder  23:30-7
 # Mit  aus  ist die Nachtruhe abgeschaltet.
 4-11
-aus
