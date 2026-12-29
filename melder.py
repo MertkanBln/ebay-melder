@@ -11,6 +11,9 @@ import urllib.request
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
+from gemeinsam import (TIPP_ALLGEMEIN, TIPP_NAME, TIPP_WORTE, berichtigt, cm_produkt,
+                       ist_deal, namen_liste, push_modi, tippfehler)
+
 # Nur Ersatz, falls produkte.txt fehlt. Neue Produkte bitte dort eintragen.
 SUCHEN = {
     "Knock Out Kollektion": "(Pokemon,Pokémon) Knock Out (Kollektion,Collection)",
@@ -59,7 +62,7 @@ def lade_produkte():
     except (OSError, UnicodeDecodeError):
         zeilen = []
     for zeile in zeilen:
-        teile = [t.strip() for t in zeile.split("|")]
+        teile = [t.strip() for t in zeile.split("|") if not t.strip().startswith("push=")]
         if not teile[0] or teile[0].startswith("#"):
             continue
         teile += [""] * 3
@@ -177,17 +180,45 @@ def gesamtpreis(a):
 def morgenmeldung(nacht, gefunden):
     """Fasst zusammen, was in der Nachtruhe dazukam und noch online ist"""
     gruppen = {}
-    for artikel_id, name in nacht:
+    deals = 0
+    for artikel_id, name, *deal in nacht:
         if artikel_id in gefunden:
             gruppen.setdefault(name, []).append(gesamtpreis(gefunden[artikel_id]))
+            deals += bool(deal and deal[0])
     anzahl = sum(len(p) for p in gruppen.values())
     if not anzahl:
         return
     wort = "neues Angebot" if anzahl == 1 else "neue Angebote"
     zeilen = [f"{name}: {len(p)}, ab {geld(min(p))}" for name, p in gruppen.items()]
-    push(f"☀️ {anzahl} {wort} in der Nachtruhe",
+    feuer = f", {deals} 🔥" if deals else ""
+    push(f"☀️ {anzahl} {wort} in der Nachtruhe{feuer}",
          "\n".join(zeilen) + "\nAntippen öffnet deine Seite",
          "https://mertkanbln.github.io/ebay-melder/")
+
+
+CM_NAMEN = None
+
+
+def cm_vergleich(a):
+    """(Cardmarket-Preis, Gesamtpreis, ist Schnäppchen) oder None, wenn unklar"""
+    global CM_NAMEN
+    if CM_NAMEN is None:  # Preise nur laden, wenn es wirklich etwas Neues gibt
+        try:
+            CM_NAMEN = namen_liste(abruf("https://mertkanbln.github.io/ebay-melder/"
+                                         f"preise.json?t={int(time.time())}"))
+        except (OSError, ValueError, KeyError) as fehler:
+            print("Keine Cardmarket-Preise:", fehler)
+            CM_NAMEN = {}
+    p = cm_produkt(a.get("_richtig") or a["title"], CM_NAMEN) if CM_NAMEN else None
+    versand = [o for o in a.get("shippingOptions") or []
+               if (o.get("shippingCost") or {}).get("value") is not None]
+    if not p or not versand:
+        return None
+    wert, gesamt = p[2] / 100, gesamtpreis(a)
+    auktion = "AUCTION" in a.get("buyingOptions", [])
+    if gesamt / wert > 4 or not auktion and gesamt / wert < 0.4:
+        return None
+    return wert, gesamt, not auktion and ist_deal(gesamt, wert)
 
 
 def beschreibe(name, a):
@@ -214,6 +245,20 @@ def beschreibe(name, a):
             ende = ende.astimezone(ZoneInfo("Europe/Berlin"))
             art += ende.strftime(" bis %d.%m., %H:%M Uhr")
     text = f"{a['title']}\n{zeile}\n{art}"
+    if a.get("_richtig"):
+        titel = f"✏️ {titel}"
+    vergleich = cm_vergleich(a)
+    if vergleich:
+        cm, gesamt, deal = vergleich
+        weniger = cm - gesamt
+        if deal:
+            titel = f"🔥 {geld(weniger)} unter Cardmarket"
+            text = (f"{a['title']}\n{geld(gesamt)} gesamt · Cardmarket {geld(cm)}\n{art}"
+                    + (" · Verkäufer hat sich vertippt" if a.get("_richtig") else ""))
+        elif auktion and weniger > 0:
+            text += f"\nGebot gerade {geld(weniger)} unter Cardmarket"
+        else:
+            text += f"\n{geld(abs(weniger))} {'unter' if weniger > 0 else 'über'} Cardmarket"
     if land:
         text += f"\n📍 {LAENDER.get(land, land)}"
     return titel, text
@@ -306,7 +351,44 @@ def stelle_wecker(token, stand, minuten):
     return anzahl
 
 
+def tippfehler_suchen():
+    """Einmal pro Stunde: Angebote mit vertippten Titeln, z. B. Pokemn"""
+    auftraege = [(TIPP_NAME, TIPP_ALLGEMEIN, TIPP_WORTE)]
+    auftraege += [(name, *tippfehler(begriff)) for name, begriff, _ in PRODUKTE]
+    bekannt, dabei = set(stand.get("tippsuchen", [])), []
+    for name, begriff, worte in auftraege:
+        if not begriff or begriff in dabei:
+            continue
+        dabei.append(begriff)
+        for a in suche(token, begriff):
+            richtig = berichtigt(a["title"], worte)
+            if not richtig or unpassend(a["title"]):
+                continue
+            a["_richtig"] = richtig
+            gefunden.setdefault(a["itemId"], a)
+            if a["itemId"] in gesehen:
+                continue
+            gesehen.add(a["itemId"])
+            stand["ids"].append(a["itemId"])
+            if begriff in bekannt:  # beim allerersten Mal nur merken
+                meldungen.append((name, a))
+    stand["tippsuchen"] = dabei
+    stand["tipp_zeit"] = int(time.time())
+
+
+def will_push(name, a):
+    """Beachtet die Auswahl bei ＋ Produkt: alle, nur Deals oder kein Push"""
+    modus = MODI.get(name, "deals" if name == TIPP_NAME else "alle")
+    if modus == "aus":
+        return False
+    if modus == "deals":
+        vergleich = cm_vergleich(a)
+        return bool(vergleich and vergleich[2])
+    return True
+
+
 PRODUKTE = lade_produkte()
+MODI = push_modi()
 stand = {"ids": [], "suchen": []}
 if os.path.exists(DATEI):
     with open(DATEI) as f:
@@ -345,11 +427,19 @@ def sende(*werte, **mehr):
 
 if start:
     sende("Neue Suche aktiv", "\n".join(start))
+if (time.time() - stand.get("tipp_zeit", 0) > 3300
+        or stand.get("nacht") and not ist_ruhe()):  # für die Morgen-Zusammenfassung
+    try:
+        tippfehler_suchen()
+    except OSError as fehler:
+        print("Tippfehler-Suche übersprungen:", fehler)
 neu = len(meldungen)
+meldungen = [(name, a) for name, a in meldungen if will_push(name, a)]
 if ist_ruhe():
     # nur Artikelnummer und Produktname merken
     stand["nacht"] = (stand.get("nacht", [])
-                      + [[a["itemId"], name] for name, a in meldungen])[-500:]
+                      + [[a["itemId"], name, int(bool((cm_vergleich(a) or [0] * 3)[2]))]
+                         for name, a in meldungen])[-500:]
     meldungen = []
 elif stand.get("nacht"):
     try:
@@ -357,6 +447,8 @@ elif stand.get("nacht"):
         stand["nacht"] = []
     except OSError as fehler:  # beim nächsten Lauf nochmal
         print("Zusammenfassung nicht gesendet:", fehler)
+# Schnäppchen zuerst, falls viel auf einmal kommt
+meldungen.sort(key=lambda m: not (cm_vergleich(m[1]) or [0] * 3)[2])
 for nummer, (name, a) in enumerate(meldungen[:10]):
     titel, text = beschreibe(name, a)
     bild = (a.get("image") or {}).get("imageUrl")

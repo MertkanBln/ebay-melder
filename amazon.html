@@ -24,13 +24,14 @@ h3{margin:6px 5px;font-size:14px;font-weight:600;flex:1;overflow-wrap:anywhere;h
 .act{display:flex;gap:6px}a.go{flex:1;text-align:center;padding:8px 4px;border-radius:11px;background:#ffd814;color:#14142b;font-weight:800;text-decoration:none}
 .ok{width:36px;border-radius:11px;background:var(--bg);font-size:19px}.done .top{filter:grayscale(1);opacity:.55}.done .ok{background:#22b573;color:#fff}
 .done a.go{background:var(--bg);color:var(--ink)}
+.deu{display:flex;align-items:center;justify-content:center;min-height:40px;margin:0 0 6px;border-radius:11px;background:var(--bg);color:var(--ink);font-size:13px;font-weight:600;text-decoration:none}
 footer{color:var(--mute);font-size:13px;margin-top:20px}footer a{color:inherit}
 </style></head><body><main>
 <div class="tabs"><a href="./">eBay</a><a class="an" href="amazon.html" aria-current="page">Amazon</a></div>
 <header class="hero"><h1>Pokémon Einladungen</h1><p id="stat"></p><div class="track"><div id="bar"></div></div></header>
 <nav><input type="search" id="q" placeholder="Artikel suchen" aria-label="Artikel suchen"><div class="chips" id="st"></div><div class="chips" id="sets"></div></nav>
 <div id="list"></div>
-<footer>Deutsche Artikel laut <a href="https://boostercheck.de/amazon-einladungen" target="_blank" rel="noopener">Boostercheck</a> (26.12.2026). Preise können abweichen. Prüfe, ob Amazon selbst verkauft. Häkchen werden nur in diesem Browser gespeichert.</footer>
+<footer>Deutsche Artikel laut <a href="https://boostercheck.de/amazon-einladungen" target="_blank" rel="noopener">Boostercheck</a> (26.12.2026). Preise können abweichen. Prüfe, ob Amazon selbst verkauft. „Deutsche Preise“ öffnet Cardmarket mit deutschen Angeboten.</footer>
 </main><script>
 const S={D:"Delta-Herrschaft",J:"30 Jahre",N:"Dunkelnacht",W:"Wachsendes Chaos",O:"Optimale Ordnung",E:"Erhabene Helden",F:"Fatale Flammen",M:"Mega-Entwicklung",P:"Prismatische Entwicklungen",T:"Stürmische Funken",Z:"Maskerade im Zwielicht",X:"Weitere"};
 // Neue Artikel: Preis|Amazon-Nummer|Set|Name
@@ -109,7 +110,7 @@ function draw(){const q=$("q").value.toLowerCase().trim();
 chips("st",[["all","Alle"],["open","Offen"],["done","Angefragt"]],st);
 chips("sets",[["","Alle Sets"],...Object.entries(S)],set);
 $("list").innerHTML=R.filter(([p,a,s,n])=>!(st=="open"&&d[a]||st=="done"&&!d[a]||set&&s!=set)&&(n+" "+S[s]).toLowerCase().includes(q))
-.map(([p,a,s,n])=>`<article class="${d[a]?"done":""}" style="--h:${H[s]}"><div class="top"><span>${S[s]}</span><b>${p.replace(".",",")} €</b></div><h3>${n}</h3><div class="act"><a class="go" href="https://www.amazon.de/dp/${a}" target="_blank" rel="noopener" data-go="${a}">${d[a]?"✓ Angehakt":"Anfragen"}</a><button class="ok" data-a="${a}" aria-pressed="${!!d[a]}" aria-label="${n}, ${S[s]}: als angefragt markieren">✓</button></div></article>`).join("")||"<p>Keine Artikel für diese Auswahl.</p>";
+.map(([p,a,s,n])=>`<article class="${d[a]?"done":""}" style="--h:${H[s]}"><div class="top"><span>${S[s]}</span><b>${p.replace(".",",")} €</b></div><h3>${n}</h3>${window.CMI&&CMI[a]?`<a class="deu" href="https://www.cardmarket.com/de/Pokemon/Products?idProduct=${CMI[a]}&language=3" target="_blank" rel="noopener">🇩🇪 Deutsche Preise ›</a>`:""}<div class="act"><a class="go" href="https://www.amazon.de/dp/${a}" target="_blank" rel="noopener" data-go="${a}">${d[a]?"✓ Angehakt":"Anfragen"}</a><button class="ok" data-a="${a}" aria-pressed="${!!d[a]}" aria-label="${n}, ${S[s]}: als angefragt markieren">✓</button></div></article>`).join("")||"<p>Keine Artikel für diese Auswahl.</p>";
 const c=R.filter(r=>d[r[1]]).length;$("bar").style.width=c/R.length*100+"%";$("stat").textContent=c+" von "+R.length+" angefragt"}
 function pick(el,f){$(el).onclick=e=>{const k=e.target.dataset.k;if(k===undefined)return;const x=$(el).scrollLeft;f(k);draw();$(el).scrollLeft=x}}
 pick("st",k=>st=k);pick("sets",k=>set=k);

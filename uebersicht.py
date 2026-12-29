@@ -3,6 +3,9 @@ import urllib.error, urllib.parse, urllib.request
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
+from gemeinsam import (AMAZON, TIPP_ALLGEMEIN, TIPP_NAME, TIPP_WORTE, berichtigt, cm_produkt,
+                       ist_deal, namen_liste, tippfehler)
+
 
 def abruf(url, daten=None, kopf=None):
     anfrage = urllib.request.Request(url, data=daten, headers=kopf or {})
@@ -38,7 +41,7 @@ def lade_produkte():
     except (OSError, UnicodeDecodeError):
         zeilen = []
     for zeile in zeilen:
-        teile = [t.strip() for t in zeile.split("|")]
+        teile = [t.strip() for t in zeile.split("|") if not t.strip().startswith("push=")]
         if not teile[0] or teile[0].startswith("#"):
             continue
         teile += [""] * 3
@@ -99,6 +102,26 @@ for name, begriff, link in lade_produkte():
 
 neue = [n for n in gruppen if n not in SUCHEN]
 gruppen = {n: gruppen[n] for n in neue[::-1] + [n for n in gruppen if n in SUCHEN]}
+
+# --- Tippfehler-Suche ---
+auftraege = [(n.replace("Knockout", "Knock Out"), *tippfehler(b)) for n, b, _ in lade_produkte()]
+auftraege.append((TIPP_NAME, TIPP_ALLGEMEIN, TIPP_WORTE))
+schon_da = {i for g in gruppen.values() for i in g}
+for name, begriff, worte in auftraege:
+    if not begriff:
+        continue
+    werte = urllib.parse.urlencode({"q": begriff, "sort": "newlyListed", "limit": 200,
+                                    "filter": "buyingOptions:{FIXED_PRICE|AUCTION}"})
+    try:
+        treffer = abruf(BASIS + werte, kopf=KOPF).get("itemSummaries", [])
+    except OSError as fehler:
+        print("Tippfehler-Suche übersprungen:", fehler)
+        continue
+    for a in treffer:
+        a["_richtig"] = berichtigt(a["title"], worte)
+        if a["_richtig"] and a["itemId"] not in schon_da:
+            schon_da.add(a["itemId"])
+            gruppen.setdefault(name, {})[a["itemId"]] = a
 
 # --- Nicht mehr online: gespeichert werden nur Artikelnummer, Produkt, Datum ---
 SEITE = "https://mertkanbln.github.io/ebay-melder/"
@@ -209,110 +232,21 @@ def hole_preise():
 preise = hole_preise()
 
 
-# --- Welches Cardmarket-Produkt ist ein eBay-Angebot? Im Zweifel lieber keins ---
-SETS = {
-    "obsidian flammen": "obsidian flames", "entwicklungen in paldea": "paldea evolved",
-    "paradoxrift": "paradox rift", "paldeas schicksale": "paldean fates",
-    "gewalten der zeit": "temporal forces", "maskerade im zwielicht": "twilight masquerade",
-    "nebel der sagen": "shrouded fable", "stellarkrone": "stellar crown",
-    "stürmische funken": "surging sparks", "prismatische entwicklungen": "prismatic evolutions",
-    "reisegefährten": "journey together", "ewige rivalen": "destined rivals",
-    "schwarze blitze": "black bolt", "weiße flammen": "white flare",
-    "mega entwicklung": "mega evolution", "fatale flammen": "phantasmal flames",
-    "clash der rebellen": "rebel clash", "flammende finsternis": "darkness ablaze",
-    "farbenschock": "vivid voltage", "kampfstile": "battle styles",
-    "schaurige herrschaft": "chilling reign", "drachenwandel": "evolving skies",
-    "fusionsangriff": "fusion strike", "strahlende sterne": "brilliant stars",
-    "astralglanz": "astral radiance", "verlorener ursprung": "lost origin",
-    "silberne sturmwinde": "silver tempest", "welten im wandel": "cosmic eclipse",
-    "karmesin purpur": "scarlet violet", "schwert schild": "sword shield",
-    "sonne mond": "sun moon",
-}
-REIHEN = ("scarlet violet", "sword shield", "sun moon")
-FIGUREN = {"simsala": "alakazam", "baojian": "chien pao", "eisenhals": "iron jugulis",
-           "despotar": "tyranitar", "liberlo": "cinderace", "gortrom": "rillaboom",
-           "intelleon": "inteleon"}
-FUELL = set("""pokemon tcg karten sammelkarten sammelkartenspiel kartenspiel booster boosters
-boosterpacks packs pack display box boosterbox er 18 18er 18x 36 36er 36x 1 1x sv sv01 sv1 kp01 kp1 de deu deutsch
-deutsche deutsches german ger englisch english en eng neu new ovp sealed versiegelt original
-originalverpackt und and mit in the x top scarlet violet sword shield sun moon trainer elite etb ttb
-versand kostenlos blitzversand sofort lieferbar ungeöffnet inkl set serie series""".split())
-UNSICHER = re.compile(
-    r"\b([2-9]|[1-9]\d)\s?(x|×|stück|stk)\b|\bx\s?([2-9]|1\d)\b|\b(lot|konvolut|case|sammlung|"
-    r"auswahl|wählen|choose|leer\w*|empty|japan\w*|jp|korean\w*|korea|chines\w*|china|thai\w*|"
-    r"indones\w*|coin|münze|promo only|einzel\w*|beschädigt\w*|damaged|geöffnet\w*|opened|proxy|"
-    r"acryl\w*|schutz\w*|hülle\w*|halb\w*|half)\b", re.IGNORECASE)
-
-
-def wortform(text):
-    text = re.sub(r"[^a-z0-9äöüß]+", " ", text.lower().replace("é", "e"))
-    return f" {text.strip()} "
-
-
-CM_NAMEN = {wortform(p[1]).strip(): p for p in (preise or {"p": []})["p"]}
-
-
-def cm_produkt(titel):
-    # "2x Booster" beschreibt den Inhalt, "2x Booster Box" sind mehrere Stück
-    ohne_inhalt = re.sub(r"\b\d{1,2}\s?x?\s?(booster|boosterpacks?|packs?|karten)\b"
-                         r"(?![\s-]*(box|display|bundle))", " ", titel, flags=re.IGNORECASE)
-    if UNSICHER.search(ohne_inhalt):
-        return None
-    t = wortform(titel)
-    for deutsch, englisch in {**SETS, **FIGUREN}.items():
-        t = t.replace(f" {deutsch} ", f" {englisch} ")
-    t = t.replace(" karmesin und purpur ", " scarlet violet ").replace(" schwert und schild ", " sword shield ")
-    t = t.replace(" kollektion ", " collection ").replace(" knockout ", " knock out ")
-    if " knock out " in t and " collection " in t:
-        if " display " in t or " karton " in t:
-            return None  # ganzer Karton mit mehreren Stück
-        if re.search(r" 30( jahre| jahr|th| jubiläum) ", t):
-            return CM_NAMEN.get("30th celebration knock out collection")
-        treffer = [p for n, p in CM_NAMEN.items() if " knock out collection " in f" {n} "
-                   and "version" not in n and "coin" not in n
-                   and f" {n.split('collection ', 1)[-1]} " in t]
-        return treffer[0] if len(treffer) == 1 else None
-    for figur in ("cinderace", "rillaboom", "inteleon"):
-        if f" {figur} " in t and " tin " in t:
-            andere = [f for f in ("cinderace", "rillaboom", "inteleon") if f" {f} " in t]
-            ist_v = " v " in t or " galar partners " in t or " galar partner " in t
-            return CM_NAMEN.get(f"galar partners tin {figur} v tin") if ist_v and len(andere) == 1 else None
-    display = " display " in t or " booster box " in t or " boosterbox " in t
-    trainer = " trainer box " in t or " etb " in t or " ttb " in t
-    if display == trainer:  # keins von beiden oder beides zusammen
-        return None
-    ende = " booster box" if display else " elite trainer box"
-    funde = [n[:-len(ende)] for n in CM_NAMEN if n.endswith(ende) and f" {n[:-len(ende)]} " in t]
-    genau = [n for n in funde if n not in REIHEN]
-    if len(genau) > 1:
-        genau = [n for n in genau if not any(n != m and n in m for m in genau)]
-    if len(genau) == 1:
-        name = genau[0]
-    elif not genau and len(funde) == 1 and not set(t.split()) - FUELL:
-        name = funde[0]  # Grundset nur, wenn kein unbekanntes Wort im Titel steht
-    else:
-        return None
-    if trainer:
-        return CM_NAMEN.get(name + ende)
-    klein = re.search(r" (18|18er|18x) ", t)
-    gross = re.search(r" (36|36er|36x) ", t)
-    if bool(klein) == bool(gross):  # Größe steht nicht (eindeutig) im Titel
-        return None
-    return CM_NAMEN.get(name + ende + (" 18 boosters" if klein else ""))
+CM_NAMEN = namen_liste(preise)
 
 
 def cm_vergleich(a, gesamt, auktion, porto):
     """Zeile für die Karte und Ersparnis in Prozent"""
-    p = cm_produkt(a["title"])
+    p = cm_produkt(a.get("_richtig") or a["title"], CM_NAMEN)
     if not p:
-        return "", "", ""
+        return "", "", "", False
     wert = p[2] / 100
     weniger = wert - gesamt
     if gesamt / wert > 4 or not auktion and gesamt / wert < 0.4:
-        return "", "", ""  # passt nicht zusammen, vermutlich etwas anderes
+        return "", "", "", False  # passt nicht zusammen, vermutlich etwas anderes
     zeile = f"<div class='cv'>Cardmarket {in_euro(wert)}"
     if porto is None:
-        return zeile + "</div>", "", in_euro(wert)
+        return zeile + "</div>", "", in_euro(wert), False
     if auktion:
         zusatz = (f"<b class='mi'>{in_euro(weniger)} darunter</b>" if weniger > 0
                   else "<b>schon darüber</b>")
@@ -322,7 +256,9 @@ def cm_vergleich(a, gesamt, auktion, porto):
         zusatz = f"<b class='gu'>{in_euro(weniger)} günstiger</b>"
     else:
         zusatz = f"<b>{in_euro(-weniger)} teurer</b>"
-    return zeile + zusatz + "</div>", "" if auktion else f"{weniger / wert:.3f}", in_euro(wert)
+    deal = not auktion and ist_deal(gesamt, wert)
+    return (zeile + zusatz + "</div>", "" if auktion else f"{weniger / wert:.3f}", in_euro(wert),
+            deal)
 
 
 CSS = """
@@ -369,6 +305,9 @@ padding:5px 9px;border-radius:99px}
 .k .x{font-size:13px;font-weight:600;color:#7fd6a8;padding:0;margin-top:8px;
 white-space:nowrap}
 .k .x.b{color:#ffcb05}
+.feuer,.tipp{background:#d8402f;color:#fffffe;font-size:11px;font-weight:800;
+padding:5px 8px;border-radius:99px}
+.tipp{background:#6b4fd0}
 .best{background:#ffcb05;color:#111;
 font-size:11px;font-weight:800;padding:5px 8px;border-radius:99px}
 input,select{width:100%;box-sizing:border-box;padding:12px;margin-bottom:8px;
@@ -457,6 +396,7 @@ text-decoration:none;border-top:1px solid #2a3040;font-size:14px}
 .stand .sp #nz{flex:0 0 44px;border-left:1px solid #ffcb05;font-size:15px}
 .stand .sp.an button{background:#ffcb05;color:#111}
 .stand .sp.an #nz{border-left-color:rgba(0,0,0,.25)}
+.hin{margin:-6px 0 12px;color:#a2abc0;font-size:14px;line-height:1.4}
 #eb{margin:0 0 14px}
 .ek{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:0 0 8px}
 .ek h2{margin:0;font-size:18px}
@@ -482,11 +422,14 @@ text-decoration:none;border-top:1px solid #2a3040;font-size:14px}
 #bb #ps{background:#ffcb05;color:#111;font-weight:800}
 #bb #pm{margin:12px 0 0;padding:10px 14px;border-radius:12px;background:#1f2533;font-size:15px}
 #bb #px{border:0;background:none;color:#c9d0e0}
-.pz{display:flex;align-items:center;gap:8px;padding:10px 0;border-top:1px solid #2a3040}
+.pz{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 0;border-top:1px solid #2a3040}
+.pz .sg{flex:0 0 100%;box-sizing:border-box;display:grid;grid-template-columns:1fr 1.25fr 1fr;gap:3px;padding:3px;border-radius:12px;background:#1f2533}
+#bb .pz .sg button{min-width:0;min-height:42px;padding:0;border:0;border-radius:9px;background:none;color:#c9d0e0;font-size:14px;font-weight:600}
+#bb .pz .sg button[aria-pressed=true]{background:#ffcb05;color:#111;font-weight:800}
 .pz:first-child{border-top:0}
-.pz div{flex:1;min-width:0;font-size:16px;font-weight:600;line-height:1.3;overflow-wrap:anywhere}
+.pz>div:first-child{flex:1;min-width:0;font-size:16px;font-weight:600;line-height:1.3;overflow-wrap:anywhere}
 .pz small{display:block;margin-top:2px;color:#7fd6a8;font-size:13px;font-weight:400}
-.pz.zz div{color:#8b93a7}
+.pz.zz>div:first-child{color:#8b93a7}
 .pz.zz small{color:#ffb74d}
 #bb .pz button{flex:none;width:auto;min-width:46px;min-height:46px;margin:0;padding:0 10px;font-size:15px;color:#ffcb05}
 #bb .pz .rot{color:#ff8a80}
@@ -817,7 +760,8 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&$('bb').h
       if(pause) z=z.slice(7); else if(!z.trim()||z.trim().startsWith('#')) return;
       const name=z.split('|')[0].trim(), k=name.toLowerCase();
       if(!name) return;
-      const x=m.get(k)||{name,an:0,aus:0};
+      const x=m.get(k)||{name,an:0,aus:0,push:'alle'}, pu=z.split('|').map(t=>t.trim()).find(t=>t.startsWith('push='));
+      if(pu) x.push=pu.slice(5);
       pause?x.aus++:x.an++;
       m.set(k,x);
     });
@@ -853,6 +797,17 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&$('bb').h
         aendere('weg',x.name);
       };
       z.append(t,p,w);
+      if(x.an){
+        const g=document.createElement('div');
+        g.className='sg';g.setAttribute('role','group');g.setAttribute('aria-label','Push für '+x.name);
+        [['alle','Alle'],['deals','🔥 Nur Deals'],['aus','Kein Push']].forEach(([m,wort])=>{
+          const b=document.createElement('button');
+          b.textContent=wort;b.disabled=arbeitet;b.setAttribute('aria-pressed',x.push==m);
+          b.onclick=()=>{if(x.push!=m) aendere(m,x.name);};
+          g.append(b);
+        });
+        z.append(g);
+      }
       return z;
     }));
   }
@@ -877,30 +832,34 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&$('bb').h
     if(!schluessel){danach=()=>{oeffne();aendere(aktion,name);};return frage();}
     arbeitet=true;male();
     meld('Wird gespeichert, das dauert etwa eine halbe Minute …');
+    const klingel=['alle','deals','aus'].includes(aktion);
     let code=0, ok=false;
     try{
-      code=(await fetch(API+'actions/workflows/produkt.yml/dispatches',{method:'POST',
-        headers:kopf(),body:JSON.stringify({ref:'main',inputs:{aktion,name}})})).status;
+      code=(await fetch(API+'actions/workflows/'+(klingel?'push':'produkt')+'.yml/dispatches',{method:'POST',
+        headers:kopf(),body:JSON.stringify({ref:'main',inputs:klingel?{modus:aktion,name}:{aktion,name}})})).status;
     }catch(e){}
     if(code==204||code==200){
       for(let i=0;i<15&&!ok;i++){
         await warte(4000);
         try{
           const l=await hole(), x=l.find(y=>y.name.toLowerCase()==name.toLowerCase());
-          ok=aktion=='weg'?!x:!!x&&(aktion=='pause'?!x.an:x.an>0);
+          ok=klingel?!!x&&x.push==aktion:aktion=='weg'?!x:!!x&&(aktion=='pause'?!x.an:x.an>0);
           if(ok) suchen=l;
         }catch(e){}
       }
       meld(!ok?'Noch nicht bestätigt. Bitte in einer Minute nochmal nachsehen.'
         :aktion=='neu'||aktion=='weiter'?'Gespeichert! „'+name+'“ wird ab jetzt gesucht. Die Angebote stehen in etwa zwei Minuten auf der Seite.'
+        :aktion=='alle'?'Gespeichert. Dein Handy klingelt bei jedem neuen Angebot.'
+        :aktion=='deals'?'Gespeichert. Dein Handy klingelt nur noch bei 🔥 Deals.'
+        :aktion=='aus'?'Gespeichert. Dafür bleibt dein Handy still, die Angebote stehen weiter auf der Seite.'
         :aktion=='pause'?'Pausiert. Dafür kommen keine Nachrichten mehr.':'Gelöscht.');
       if(ok&&aktion=='neu') $('pn').value='';
-      if(ok) neueSeite();
+      if(ok&&!klingel) neueSeite();
     }else if(code==401){
       schluessel=null;leg('appkey',null);danach=()=>{oeffne();aendere(aktion,name);};
       frage('Der Schlüssel stimmt nicht oder ist abgelaufen.');
     }else if(code==403||code==404)
-      meld('Das hat GitHub abgelehnt. Die Datei produkt.yml fehlt noch, oder beim Schlüssel fehlt das Recht „Actions: Read and write“.');
+      meld('Das hat GitHub abgelehnt. Die Datei '+(klingel?'push':'produkt')+'.yml fehlt noch, oder beim Schlüssel fehlt das Recht „Actions: Read and write“.');
     else meld('Hat nicht geklappt. Bitte gleich nochmal versuchen.'+(code?' ('+code+')':''));
     arbeitet=false;male();
   }
@@ -1016,7 +975,7 @@ def karte(a, bestes=False):
         zusatz = "💬 Preisvorschlag"
     else:
         zusatz = "Festpreis"
-    cm_zeile, gespart, cm_preis = cm_vergleich(a, gesamt, auktion, porto)
+    cm_zeile, gespart, cm_preis, deal = cm_vergleich(a, gesamt, auktion, porto)
     weg_damit = any(re.search(m, a["title"], re.IGNORECASE) for m in AUSBLENDEN)
     return "".join([
         f"<div class='k' data-t='{titel.lower()}'",
@@ -1026,7 +985,9 @@ def karte(a, bestes=False):
         f" data-id='{html.escape(nummer(a['itemId']))}' data-e='{ende}'>",
         "<button class='hz' aria-label='Merken'>♡</button>",
         "<span class='bl'>" + ("<span class='best'>🏆 Günstigstes</span>"
-                               if bestes else "") + "</span>",
+                               if bestes else "")
+        + ("<span class='feuer'>🔥 Deal</span>" if deal else "")
+        + ("<span class='tipp'>✏️ Tippfehler</span>" if a.get("_richtig") else "") + "</span>",
         f"<a href='{link}'>",
         f"<img loading='lazy' src='{bild}' alt=''>",
         f"<div><div class='t'>{titel}</div>",
@@ -1345,7 +1306,7 @@ const PRUEFUNGEN=[
     const d=new Date(p+'T12:00:00'), t=(Date.now()-d)/864e5;
     return [t>3?'gelb':'gut','Vom '+datum(d)];
   }],
-  ['Sammlung sichern',()=>schluessel('sammlungkey','meine-sammlung','Auf diesem Gerät nicht eingerichtet')],
+  ['Sammlung, Herzen und Häkchen',()=>schluessel('sammlungkey','meine-sammlung','Auf diesem Gerät nicht eingerichtet')],
   ['Schlüssel melder-app',()=>schluessel('appkey','ebay-melder','Auf diesem Gerät nicht eingesetzt')],
   ['Schlüssel melder-wecker',async()=>bis(new Date('WECKER_BIS'))]
 ];
@@ -1391,7 +1352,88 @@ try{
   if(c) punkt(c.stufe);
   if(!c||Date.now()-c.zeit>36e5) setTimeout(pruefeAlles,2500);
 }catch(e){}
-})()""".replace("WECKER_BIS", WECKER_BIS).replace("GRIFFSYMBOL", zeichen("M5 9h14M5 15h14")) + "</script>"
+})()""".replace("WECKER_BIS", WECKER_BIS).replace("GRIFFSYMBOL", zeichen("M5 9h14M5 15h14")) + "</script><script>" + """(()=>{
+// Herzen und Amazon-Häkchen im privaten Ordner sichern (Schlüssel melder-sammlung)
+const ORT='https://api.github.com/repos/MertkanBln/meine-sammlung', DATEI=ORT+'/contents/merkliste.json';
+const lies=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}};
+const leg=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const paar=x=>Array.isArray(x)&&(x[0]===0||x[0]===1)&&Number.isFinite(x[1]);
+const sauber=m=>{const r={h:{},a:{}};['h','a'].forEach(t=>Object.entries(m&&m[t]||{}).forEach(([k,x])=>{if(paar(x)) r[t][k]=x;}));return r;};
+// Was hat sich hier seit dem letzten Mal geändert?
+function lokal(){
+  const alt=lies('merk'), m=sauber(alt), jetzt=alt?Date.now():1, h=new Set(lies('herz')||[]), a=lies('pkm-einladungen');
+  h.forEach(i=>{if(!m.h[i]||!m.h[i][0]) m.h[i]=[1,jetzt];});
+  Object.keys(m.h).forEach(i=>{if(m.h[i][0]&&!h.has(i)) m.h[i]=[0,jetzt];});
+  const erst=!alt||!Object.keys(m.a).length;
+  if(a) new Set([...Object.keys(a),...Object.keys(m.a)]).forEach(i=>{
+    if(i=='_alle') return;
+    const v=a[i]?1:0, c=m.a[i];
+    if(!c) m.a[i]=[v,erst?v?0:1:jetzt]; else if(c[0]!=v) m.a[i]=[v,jetzt];
+  });
+  leg('merk',m);
+  return m;
+}
+function mische(x,y){
+  const m=sauber(x);
+  ['h','a'].forEach(t=>Object.entries(y[t]).forEach(([k,p])=>{const c=m[t][k];if(!c||p[1]>c[1]||p[1]==c[1]&&p[0]>c[0]) m[t][k]=p;}));
+  return m;
+}
+const gleich=(x,y)=>{const f=m=>JSON.stringify(['h','a'].map(t=>Object.entries(m[t]).sort((p,q)=>p[0]<q[0]?-1:1)));return f(x)==f(y);};
+function zurueck(m){
+  const alt=lies('herz')||[], an=Object.keys(m.h).filter(i=>m.h[i][0]), neu=alt.filter(i=>an.includes(i)).concat(an.filter(i=>!alt.includes(i)));
+  if(JSON.stringify(alt)!=JSON.stringify(neu)){
+    leg('herz',neu);
+    try{herz=neu;herzen();zeigen();}catch(e){}
+  }
+  if(Object.keys(m.a).length){
+    const a=lies('pkm-einladungen')||{}, b={...a,_alle:true};
+    Object.entries(m.a).forEach(([i,p])=>{b[i]=!!p[0];});
+    if(JSON.stringify(a)!=JSON.stringify(b)){
+      leg('pkm-einladungen',b);
+      if(document.getElementById('sets')) try{Object.assign(d,b);draw();}catch(e){}
+    }
+  }
+  leg('merk',m);
+}
+let laeuft=false, nochmal=false, privat=false, uhr=0;
+async function sichern(){
+  let key=null;
+  try{key=localStorage.getItem('sammlungkey');}catch(e){}
+  if(!key) return;
+  if(laeuft){nochmal=true;return;}
+  laeuft=true;
+  const ruf=(u,o)=>fetch(u,{cache:'no-store',...o,headers:{Authorization:'Bearer '+key,Accept:'application/vnd.github+json'}});
+  try{
+    for(let i=0;i<4;i++){
+      if(i) await new Promise(f=>setTimeout(f,800*i));
+      const g=await ruf(DATEI+'?t='+Date.now());
+      let fern=sauber({}), sha;
+      if(g.ok){
+        const j=await g.json();
+        sha=j.sha;fern=sauber(JSON.parse(atob(j.content.replace(/\\s/g,''))));
+      }else if(g.status!=404) break;
+      const m=mische(lokal(),fern);
+      zurueck(m);
+      if(gleich(m,fern)) break;
+      if(!privat){
+        const o=await ruf(ORT);
+        if(!o.ok||(await o.json()).private!==true) break;
+        privat=true;
+      }
+      const p=await ruf(DATEI,{method:'PUT',body:JSON.stringify({message:'Merkliste',content:btoa(JSON.stringify(m)),sha})});
+      if(p.ok||p.status!=409&&p.status!=422) break;
+    }
+  }catch(e){}
+  laeuft=false;
+  if(nochmal){nochmal=false;sichern();}
+}
+setTimeout(sichern,1200);
+document.addEventListener('click',()=>{clearTimeout(uhr);uhr=setTimeout(()=>{
+  const v=JSON.stringify(lies('merk'));
+  if(JSON.stringify(lokal())!=v) sichern();
+},2500);});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden) sichern();});
+})()</script>"""
 )
 KOPFZEILEN += f"<style>{MENUE_CSS}</style>"
 # Amazon behält sein eigenes buntes Design
@@ -1521,7 +1563,11 @@ seite.append("</details>")
 for i, (name, angebote) in enumerate(gruppen.items()):
     seite.append(f"<section data-g='{i}'>")
     seite.append(f"<h2>{html.escape(name)} · <b>{len(angebote)}</b></h2>")
-    seite.append(cardmarket_knoepfe(name))
+    if name == TIPP_NAME:
+        seite.append("<p class='hin'>Hier hat sich der Verkäufer vertippt. Viele finden "
+                     "solche Angebote nicht, deshalb gibt es oft weniger Gebote.</p>")
+    else:
+        seite.append(cardmarket_knoepfe(name))
     seite.append("<div class='gitter'>")
     bestes = guenstigstes(angebote)
     seite += [karte(a, a["itemId"] == bestes) for a in angebote.values()]
@@ -1566,7 +1612,8 @@ seite.append(
     "placeholder='z. B. Karmesin Purpur Display' aria-label='Neue Suche'>"
     "<p class='tip'>Kurz halten: Gefunden wird nur, was alle Wörter im Titel hat.</p>"
     "<button id='ps'>Hinzufügen</button></form><p id='pm' role='status' hidden></p>"
-    "<h4>Meine Suchen</h4><div id='pl'></div><button id='px'>Schließen</button></div>"
+    "<h4>Meine Suchen</h4><p class='tip'>Wähle, wofür dein Handy klingeln soll. "
+    "🔥 heißt: Sofort-Kauf, mindestens 20 % unter Cardmarket.</p><div id='pl'></div><button id='px'>Schließen</button></div>"
     "<div id='b4' hidden><h3>🌙 Ruhe von wann bis wann?</h3>"
     "<p>In dieser Zeit kommen keine einzelnen Nachrichten, danach eine "
     "Zusammenfassung.</p><div class='uz'><label>Von<select id='zv'></select>"
@@ -1595,6 +1642,8 @@ for ziel, _, datei in REITER:
         inhalt = inhalt.replace("</head>", KOPFZEILEN + (KOPF_FEST if fest else "") + AUSSEHEN
                                 + "</head>", 1)
         inhalt = inhalt.replace("</body>", MENUE + "</body>", 1)
+        if fest:
+            inhalt = inhalt.replace("</head>", f"<script>window.CMI={json.dumps(AMAZON)}</script></head>", 1)
         with open("_site/" + datei, "w", encoding="utf-8") as f:
             f.write(inhalt)
 with open("_site/index.html", "w", encoding="utf-8") as f:
