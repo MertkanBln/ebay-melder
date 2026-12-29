@@ -230,6 +230,7 @@ text-decoration:none}
 .k{position:relative}
 .hz{position:absolute;top:8px;right:8px;width:42px;height:42px;padding:0;
 background:rgba(14,17,23,.8);font-size:20px;line-height:1}
+.mix .k[data-a='auktion']{border-color:#c8651f}
 .k .v{font-size:12px;line-height:1.45;color:#c9d0e0;padding:0;margin:-2px 0 8px}
 .k .v b{color:#fff;font-size:14px}
 .k em{color:#ffb74d;font-style:normal}
@@ -270,6 +271,7 @@ function passt(k){
 }
 function zeigen(){
   let alle=0;
+  document.body.classList.toggle('mix',art=='alle');
   document.querySelectorAll('section').forEach(sec=>{
     let n=0;
     sec.querySelectorAll('.k').forEach(k=>{
