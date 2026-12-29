@@ -46,7 +46,7 @@ def lade_produkte():
     except (OSError, UnicodeDecodeError):
         zeilen = []
     for zeile in zeilen:
-        teile = [t.strip() for t in zeile.split("|") if not t.strip().startswith("push=")]
+        teile = [t.strip() for t in zeile.split("|") if not t.strip().startswith(("push=", "bis="))]
         if not teile[0] or teile[0].startswith("#"):
             continue
         teile += [""] * 3
@@ -106,6 +106,21 @@ def ebay_rest():
 def waechter_an():
     """Ist die Adresse des Wächters bei Cloudflare als Geheimnis WAECHTER_URL hinterlegt?"""
     return bool(os.environ.get("WAECHTER_URL", "").strip())
+
+
+def waechter_stand():
+    """Lebenszeichen des Wächters für 'Läuft alles?': {'w': Zeit, 'wt': Minuten} oder {}.
+    Die Adresse selbst bleibt geheim, sie steht nie auf der Seite."""
+    adresse = os.environ.get("WAECHTER_URL", "").strip().rstrip("/")
+    if not adresse:
+        return {}
+    try:
+        a = abruf(("" if "://" in adresse else "https://") + adresse + f"/stand.json?t={int(time.time())}",
+                  kopf={"User-Agent": "DealBaer/1.0"})
+        return {"w": int(a["zeit"]), "wt": int(a["takt"])}
+    except Exception as fehler:
+        print("Wächter nicht erreichbar:", type(fehler).__name__)
+        return {"w": 0, "wt": 0}
 
 
 def tempo(rest, suchen):
@@ -555,6 +570,13 @@ text-decoration:none;border-top:1px solid #2a3040;font-size:14px}
 #bb .pz .sg button{min-width:0;min-height:42px;padding:0;border:0;border-radius:9px;background:none;color:#c9d0e0;font-size:14px;font-weight:600}
 #bb .pz .sg button[aria-pressed=true]{background:#ffcb05;color:#111;font-weight:800}
 .pz:first-child{border-top:0}
+.wp{flex:0 0 100%;display:flex;align-items:center;gap:10px;font-size:15px;color:#c9d0e0}
+.wp span{flex:1;min-width:0}
+.pz .wp small{color:#8b93a7}
+#bb .wp label{display:flex;flex:none;align-items:center;gap:6px;box-sizing:border-box;width:auto;min-height:44px;margin:0;padding:0 12px;border-radius:12px;background:#1f2533;color:#8b93a7;font-size:15px}
+#bb .wp input{all:unset;width:64px;line-height:44px;text-align:right;font-size:17px;font-weight:700;color:#fff}
+#bb .wp input::placeholder{color:#8b93a7;font-weight:400}
+#bb .wp.ein label,#bb .wp label:focus-within{box-shadow:inset 0 0 0 2px #ffcb05;color:#fff}
 .pz>div:first-child{flex:1;min-width:0;font-size:16px;font-weight:600;line-height:1.3;overflow-wrap:anywhere}
 .pz small{display:block;margin-top:2px;color:#7fd6a8;font-size:13px;font-weight:400}
 .pz.zz>div:first-child{color:#8b93a7}
@@ -963,8 +985,10 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&$('bb').h
       if(pause) z=z.slice(7); else if(!z.trim()||z.trim().startsWith('#')) return;
       const name=z.split('|')[0].trim(), k=name.toLowerCase();
       if(!name) return;
-      const x=m.get(k)||{name,an:0,aus:0,push:'alle'}, pu=z.split('|').map(t=>t.trim()).find(t=>t.startsWith('push='));
+      const x=m.get(k)||{name,an:0,aus:0,push:'alle',bis:0}, pu=z.split('|').map(t=>t.trim()).find(t=>t.startsWith('push='));
       if(pu) x.push=pu.slice(5);
+      const bi=z.split('|').map(t=>t.trim()).find(t=>/^bis=[0-9]+([.][0-9]+)?$/.test(t));
+      if(bi) x.bis=+bi.slice(4);
       pause?x.aus++:x.an++;
       m.set(k,x);
     });
@@ -977,7 +1001,35 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&$('bb').h
     return lies(await a.text());
   }
   const meld=t=>{$('pm').textContent=t;$('pm').hidden=!t;};
+  // Wunschpreis: das Handy klingelt nur bis zu diesem Preis, Versand eingerechnet
+  const euro=n=>n.toLocaleString('de-DE',{minimumFractionDigits:n%1?2:0,maximumFractionDigits:2});
+  const lesePreis=t=>{
+    t=t.replace(/[^0-9,.]/g,'').replace(/[.](?=[0-9]{3}(?![0-9]))/g,'').replace(',','.');
+    const n=Math.round(parseFloat(t)*100)/100;
+    return n>0&&n<100000?n:0;
+  };
+  function preisFeld(x){
+    const z=document.createElement('div'), s=document.createElement('span'), k=document.createElement('small'), l=document.createElement('label'), i=document.createElement('input');
+    z.className='wp'+(x.bis?' ein':'');
+    k.textContent=x.bis?'klingelt nur bis '+euro(x.bis)+' € mit Versand':'klingelt bei jedem Preis';
+    s.append('Wunschpreis',k);
+    i.type='text';i.inputMode='decimal';i.enterKeyHint='done';i.autocomplete='off';i.placeholder='egal';i.maxLength=8;
+    i.value=x.bis?euro(x.bis):'';i.dataset.n=x.name;
+    i.setAttribute('aria-label','Wunschpreis für '+x.name+' in Euro');
+    i.onfocus=()=>i.select();
+    i.onkeydown=e=>{if(e.key=='Enter'){e.preventDefault();i.blur();}};
+    i.onchange=()=>{
+      const n=lesePreis(i.value);
+      if(!n&&/[^0,.€ ]/.test(i.value)){i.value=x.bis?euro(x.bis):'';return meld('Bitte nur eine Zahl eingeben, zum Beispiel 25.');}
+      if(n==x.bis){i.value=x.bis?euro(x.bis):'';return;}
+      aendere('preis',x.name,n);
+    };
+    l.append('bis',i,'€');z.append(s,l);
+    return z;
+  }
   function male(){
+    const tippt=document.activeElement;
+    if(tippt&&tippt.closest&&tippt.closest('.wp')){tippt.addEventListener('blur',()=>setTimeout(male),{once:true});return;}
     const aktiv=(suchen||[]).filter(x=>x.an);
     $('pl').replaceChildren(...(suchen||[]).map(x=>{
       const z=document.createElement('div'), t=document.createElement('div'), s=document.createElement('small');
@@ -1008,6 +1060,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&$('bb').h
           g.append(b);
         });
         z.append(g);
+        if(x.push!='aus') z.append(preisFeld(x));
       }
       return z;
     }));
@@ -1031,23 +1084,25 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&$('bb').h
   }
   // Änderungen gelten in der Liste sofort und werden der Reihe nach gespeichert
   let auftraege=[];
-  const klingel=a=>['alle','deals','aus'].includes(a), gleich=(a,b)=>a.toLowerCase()==b.toLowerCase();
+  const klingel=a=>['alle','deals','aus'].includes(a), perPush=a=>klingel(a)||a=='preis', gleich=(a,b)=>a.toLowerCase()==b.toLowerCase();
   const offen=name=>auftraege.some(a=>gleich(a.name,name));
-  function wende(l,{aktion,name}){
+  function wende(l,{aktion,name,wert}){
     const x=l.find(y=>gleich(y.name,name));
     if(aktion=='weg') return l.filter(y=>y!=x);
-    if(!x) return aktion=='neu'?[...l,{name,an:1,aus:0,push:'alle'}]:l;
-    return l.map(y=>y!=x?y:klingel(aktion)?{...y,push:aktion}
+    if(!x) return aktion=='neu'?[...l,{name,an:1,aus:0,push:'alle',bis:0}]:l;
+    return l.map(y=>y!=x?y:aktion=='preis'?{...y,bis:wert}:klingel(aktion)?{...y,push:aktion}
       :aktion=='pause'?{...y,an:0,aus:y.an+y.aus}:{...y,an:y.an+y.aus,aus:0});
   }
-  function aendere(aktion,name){
-    if(!schluessel){danach=()=>{oeffne();aendere(aktion,name);};return frage();}
+  function aendere(aktion,name,wert){
+    if(!schluessel){danach=()=>{oeffne();aendere(aktion,name,wert);};return frage();}
     // Push zweimal schnell umgestellt: nur die letzte Wahl speichern
     if(klingel(aktion)) auftraege=auftraege.filter((a,i)=>!i&&arbeitet||!klingel(a.aktion)||!gleich(a.name,name));
-    auftraege.push({aktion,name});
-    suchen=wende(suchen||[],{aktion,name});
+    if(aktion=='preis') auftraege=auftraege.filter((a,i)=>!i&&arbeitet||a.aktion!='preis'||!gleich(a.name,name));
+    auftraege.push({aktion,name,wert});
+    suchen=wende(suchen||[],{aktion,name,wert});
     if(aktion=='neu') $('pn').value='';
     meld(aktion=='neu'||aktion=='weiter'?'„'+name+'“ wird ab jetzt gesucht. Die Angebote stehen in etwa zwei Minuten auf der Seite.'
+      :aktion=='preis'?(wert?'Dein Handy klingelt nur noch bis '+euro(wert)+' € mit Versand. Bei Auktionen zählt das aktuelle Gebot.':'Kein Wunschpreis mehr, der Preis ist egal.')
       :aktion=='alle'?'Dein Handy klingelt bei jedem neuen Angebot.'
       :aktion=='deals'?'Dein Handy klingelt nur noch bei 🔥 Deals.'
       :aktion=='aus'?'Dafür bleibt dein Handy still, die Angebote stehen weiter auf der Seite.'
@@ -1059,11 +1114,11 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&$('bb').h
     arbeitet=true;
     let neuBauen=false;
     while(auftraege.length){
-      const {aktion,name}=auftraege[0];
+      const {aktion,name,wert}=auftraege[0];
       let code=0, ok=false, liste=null;
       try{
-        code=(await fetch(API+'actions/workflows/'+(klingel(aktion)?'push':'produkt')+'.yml/dispatches',{method:'POST',keepalive:true,
-          headers:kopf(),body:JSON.stringify({ref:'main',inputs:klingel(aktion)?{modus:aktion,name}:{aktion,name}})})).status;
+        code=(await fetch(API+'actions/workflows/'+(perPush(aktion)?'push':'produkt')+'.yml/dispatches',{method:'POST',keepalive:true,
+          headers:kopf(),body:JSON.stringify({ref:'main',inputs:aktion=='preis'?{modus:aktion,name,preis:wert?String(wert):''}:klingel(aktion)?{modus:aktion,name}:{aktion,name}})})).status;
       }catch(e){}
       if(code==204||code==200){
         for(let i=0;i<24&&!ok;i++){
@@ -1071,14 +1126,14 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&$('bb').h
           try{
             liste=await hole();
             const x=liste.find(y=>gleich(y.name,name));
-            ok=klingel(aktion)?!!x&&x.push==aktion:aktion=='weg'?!x:!!x&&(aktion=='pause'?!x.an:x.an>0);
+            ok=aktion=='preis'?!!x&&x.bis==wert:klingel(aktion)?!!x&&x.push==aktion:aktion=='weg'?!x:!!x&&(aktion=='pause'?!x.an:x.an>0);
           }catch(e){}
         }
       }
       if(ok){
         auftraege.shift();
         suchen=auftraege.reduce(wende,liste);
-        neuBauen=neuBauen||!klingel(aktion);
+        neuBauen=neuBauen||!perPush(aktion);
         male();
         continue;
       }
@@ -1087,10 +1142,10 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&$('bb').h
       try{suchen=await hole();}catch(e){}
       male();
       if(code==401){
-        schluessel=null;leg('appkey',null);danach=()=>{oeffne();aendere(aktion,name);};
+        schluessel=null;leg('appkey',null);danach=()=>{oeffne();aendere(aktion,name,wert);};
         frage('Der Schlüssel stimmt nicht oder ist abgelaufen.');
       }else meld(code==204||code==200?'„'+name+'“ wurde noch nicht bestätigt. Bitte in einer Minute nochmal nachsehen.'
-        :code==403||code==404?'Das hat GitHub abgelehnt. Die Datei '+(klingel(aktion)?'push':'produkt')+'.yml fehlt noch, oder beim Schlüssel fehlt das Recht „Actions: Read and write“.'
+        :code==403||code==404?'Das hat GitHub abgelehnt. Die Datei '+(perPush(aktion)?'push':'produkt')+'.yml fehlt noch, oder beim Schlüssel fehlt das Recht „Actions: Read and write“.'
         :'„'+name+'“ wurde nicht gespeichert. Bitte gleich nochmal versuchen.'+(code?' ('+code+')':''));
     }
     arbeitet=false;male();
@@ -1575,7 +1630,15 @@ async function schluessel(ablage,ordner,fehlt){
   return isNaN(d)?['gut','Funktioniert']:bis(d);
 }
 const PRUEFUNGEN=[
-  ['Push-Suche',async()=>{
+  ['Wächter',async()=>{
+    const s=await version();
+    if(s.w===undefined) return ['grau','Nicht eingerichtet, der Melder prüft alle 5 Minuten'];
+    // so frisch wie der letzte Bau der Webseite
+    const luecke=s.v-s.w;
+    if(!s.w||luecke>s.wt*60+600) return ['gelb','Meldet sich nicht, der Melder übernimmt','https://dash.cloudflare.com/?to=/:account/workers/services/view/dealbaer-waechter/production','Ansehen'];
+    return ['gut',(s.wt==1?'Schaut jede Minute':'Schaut alle '+s.wt+' Minuten')+' · bestätigt '+vor(Date.now()-s.w*1000)];
+  }],
+  ['Push-Suche (Reserve)',async()=>{
     const a=await frage(API+'ebay-melder/actions/workflows/melder.yml/runs?per_page=10',hole('appkey'));
     if(!a.ok) throw 0;
     const l=(await a.json()).workflow_runs, ok=l.find(x=>x.conclusion=='success'), fertig=l.find(x=>x.status=='completed');
@@ -1952,7 +2015,7 @@ for ziel, _, datei in REITER:
 with open("_site/index.html", "w", encoding="utf-8") as f:
     f.write("\n".join(seite))
 with open("_site/version.json", "w", encoding="utf-8") as f:
-    json.dump({"v": BAU, "p": (preise or {}).get("stand", "")}, f)
+    json.dump({"v": BAU, "p": (preise or {}).get("stand", ""), **waechter_stand()}, f)
 with open("_site/stand.json", "w", encoding="utf-8") as f:
     json.dump(stand, f)
 

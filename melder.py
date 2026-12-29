@@ -13,7 +13,8 @@ from zoneinfo import ZoneInfo
 
 import tippfehler as tipp
 from gemeinsam import (TIPP_ALLGEMEIN, TIPP_NAME, TIPP_WORTE, berichtigt, cm_produkt,
-                       ist_deal, ist_neu, mit_auswahl, namen_liste, push_modi, tippfehler)
+                       ist_deal, ist_neu, mit_auswahl, namen_liste, push_modi, tippfehler,
+                       wunschpreise)
 
 # Nur Ersatz, falls produkte.txt fehlt. Neue Produkte bitte dort eintragen.
 SUCHEN = {
@@ -63,7 +64,7 @@ def lade_produkte():
     except (OSError, UnicodeDecodeError):
         zeilen = []
     for zeile in zeilen:
-        teile = [t.strip() for t in zeile.split("|") if not t.strip().startswith("push=")]
+        teile = [t.strip() for t in zeile.split("|") if not t.strip().startswith(("push=", "bis="))]
         if not teile[0] or teile[0].startswith("#"):
             continue
         teile += [""] * 3
@@ -400,6 +401,8 @@ def will_push(name, a):
     modus = MODI.get(name, "deals" if name == TIPP_NAME else "alle")
     if modus == "aus":
         return False
+    if name in GRENZEN and gesamtpreis(a) > GRENZEN[name] + 0.001:  # Wunschpreis, mit Versand
+        return False
     if modus == "deals":
         vergleich = cm_vergleich(a)
         return bool(vergleich and vergleich[2])
@@ -431,7 +434,7 @@ def lade_waechter():
 
 
 PRODUKTE = lade_produkte()
-MODI = push_modi()
+MODI, GRENZEN = push_modi(), wunschpreise()
 stand = {"ids": [], "suchen": []}
 if os.path.exists(DATEI):
     with open(DATEI) as f:

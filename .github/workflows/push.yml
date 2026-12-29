@@ -5,11 +5,15 @@ on:
     inputs:
       modus:
         type: choice
-        options: [alle, deals, aus]
+        options: [alle, deals, aus, preis]
         required: true
       name:
         type: string
         required: true
+      preis:
+        description: Wunschpreis in Euro, leer = egal (nur bei modus preis)
+        type: string
+        required: false
 
 permissions:
   contents: write
@@ -27,17 +31,25 @@ jobs:
       - env:
           MODUS: ${{ inputs.modus }}
           NAME: ${{ inputs.name }}
+          PREIS: ${{ inputs.preis }}
         run: |
           python3 - <<'PY'
-          import os
+          import os, re
           modus, name = os.environ["MODUS"], os.environ["NAME"].strip().lower()
+          preis = os.environ.get("PREIS", "").strip().replace(",", ".")
+          if preis and not re.fullmatch(r"\d{1,5}(\.\d{1,2})?", preis):
+              raise SystemExit("Preis nicht lesbar")
           neu = []
           for zeile in open("produkte.txt", encoding="utf-8-sig").read().splitlines():
               kern = zeile.removeprefix("#pause ")
               teile = [t.strip() for t in kern.split("|")]
               if teile[0].lower() == name and not kern.startswith("#"):
-                  teile = [t for t in teile if not t.startswith("push=")]
-                  if modus != "alle":
+                  weg = "bis=" if modus == "preis" else "push="
+                  teile = [t for t in teile if not t.startswith(weg)]
+                  if modus == "preis":
+                      if preis and float(preis) > 0:
+                          teile.append("bis=" + preis)
+                  elif modus != "alle":
                       teile.append("push=" + modus)
                   zeile = zeile[:len(zeile) - len(kern)] + " | ".join(teile)
               neu.append(zeile)

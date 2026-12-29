@@ -15,16 +15,17 @@ export function leseProdukte(text) {
     const alle = zeile.split('|').map(t => t.trim());
     if (!alle[0] || alle[0].startsWith('#')) continue;
     const modus = (alle.slice(1).find(t => t.startsWith('push=')) || 'push=alle').slice(5);
-    const teile = alle.filter(t => !t.startsWith('push='));
+    const bis = +(alle.slice(1).find(t => /^bis=\d+(\.\d+)?$/.test(t)) || 'bis=0').slice(4);
+    const teile = alle.filter(t => !/^(push|bis)=/.test(t));
     let begriff = teile[1] && !teile[1].startsWith('https://') ? teile[1] : teile[0];
     if (!begriff.includes('(')) begriff = begriff.replace(/pok[eé]mon/gi, '(Pokemon,Pokémon)');
     begriff = begriff.slice(0, 100);
-    if (!schon.has(begriff)) { schon.add(begriff); liste.push({ name: teile[0], begriff, modus }); }
+    if (!schon.has(begriff)) { schon.add(begriff); liste.push({ name: teile[0], begriff, modus, bis }); }
   }
   // wie im Melder gilt für doppelte Namen die letzte Push-Auswahl
-  const modi = {};
-  for (const p of liste) if (p.modus != 'alle') modi[p.name] = p.modus;
-  return liste.slice(0, 12).map(p => ({ ...p, modus: modi[p.name] || 'alle' }));
+  const modi = {}, grenzen = {};
+  for (const p of liste) { if (p.modus != 'alle') modi[p.name] = p.modus; if (p.bis) grenzen[p.name] = p.bis; }
+  return liste.slice(0, 12).map(p => ({ ...p, modus: modi[p.name] || 'alle', bis: grenzen[p.name] || 0 }));
 }
 
 const gruppen = b => (b.match(/\([^)]*\)|\S+/g) || []).map(t => t.replace(/^\(|\)$/g, '').split(',').map(x => x.trim()));
@@ -348,7 +349,7 @@ async function pruefe(env, db, jetzt) {
     else {
       const R = await holeRegeln(db, jetzt);
       const deal = a => !!vergleich(a, R)?.[2];
-      const still = neu.filter(([a, p]) => unpassend(a.title, R) || p.modus == 'aus' || (p.modus == 'deals' && !deal(a)));
+      const still = neu.filter(([a, p]) => unpassend(a.title, R) || p.modus == 'aus' || (p.bis && gesamt(a) > p.bis + 0.001) || (p.modus == 'deals' && !deal(a)));
       await setzeArt(db, still.map(([a]) => a.itemId), 'still');
       neu = neu.filter(x => !still.includes(x)).sort((x, y) => deal(y[0]) - deal(x[0]));
       for (const [a, p] of neu.slice(0, HOECHSTENS)) {

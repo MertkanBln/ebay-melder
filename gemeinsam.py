@@ -20,6 +20,22 @@ def push_modi():
     return modi
 
 
+def wunschpreise():
+    """Liest aus produkte.txt, bis zu welchem Preis das Handy klingelt: {Name: Euro}"""
+    grenzen = {}
+    try:
+        with open("produkte.txt", encoding="utf-8-sig") as f:
+            zeilen = f.read().splitlines()
+    except (OSError, UnicodeDecodeError):
+        return grenzen
+    for zeile in zeilen:
+        teile = [t.strip() for t in zeile.split("|")]
+        for t in teile[1:]:
+            if re.fullmatch(r"bis=\d+(\.\d+)?", t) and not zeile.startswith("#"):
+                grenzen[teile[0]] = float(t[4:])
+    return grenzen
+
+
 # --- Welches Cardmarket-Produkt ist ein eBay-Angebot? Im Zweifel lieber keins ---
 SETS = {
     "obsidian flammen": "obsidian flames", "entwicklungen in paldea": "paldea evolved",
