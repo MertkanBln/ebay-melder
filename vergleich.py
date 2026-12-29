@@ -36,7 +36,7 @@ FIGUREN = {
 }
 
 ARTEN = {
-    "upc": r"ultra premium|upc", "super": r"super premium|spc",
+    "upc": r"ultra premium\w*|ultrapremium\w*|upc", "super": r"super premium|spc",
     "display": r"displays?|booster box|boosterbox|18er box",
     "mini": r"mini tins?|minitins?|mini tin box(en)?", "tin": r"tins?|tinbox|tin box",
     "trainer": r"top trainer|toptrainer|elite trainer|trainer box|trainerbox|etb|ttb",
@@ -45,7 +45,7 @@ ARTEN = {
     "blister": r"blisters?|\w+blister", "poster": r"poster\w*", "sticker": r"(tech ?)?sticker\w*",
     "partner": r"(erste[rn]? )?partner|first partner",
 }
-PREMIUM = r"premium|premiumkollektion|upc"
+PREMIUM = r"\w*premium\w*|upc"
 KOLLEKTION = r"\w*kollektion|collection|box|spezialkollektion"
 
 RAUS = [
@@ -115,87 +115,97 @@ def ist_deutsch(titel):
     return bool(DEUTSCH.search(titel) or DE_KURZ.search(titel))
 
 
-def passt(artikel, titel):
-    """Ist das genau dieser Amazon-Artikel? Im Zweifel nein."""
+def einwand(artikel, titel):
+    """Warum ist das nicht genau dieser Amazon-Artikel? Leer, wenn alles passt."""
     t = wortform(titel)
-    if not ist_deutsch(titel) or RAUS.search(t):
-        return False
+    if not ist_deutsch(titel):
+        return "Sprache"
+    if RAUS.search(t):
+        return "Wort " + RAUS.search(t)[1]
     # Set
     sets = {k for k, m in SETS.items() if hat(m, t)}
     if artikel["set"] == "M":
         if sets or not hat(MEGA, t):
-            return False
+            return "Set"
     elif artikel["set"] == "X" or artikel["name"].startswith("Mega-Flambirex"):
         if sets - {artikel["set"]}:
-            return False
+            return "Set"
     elif sets != {artikel["set"]}:
-        return False
+        return "Set"
     # Stückzahl
     if not artikel["serie"] and hat("set (von )?[2-9]|[2-9] set", t):
-        return False
+        return "Menge"
     if MEHRERE.search(t.replace(" 2er ", " ") if artikel["blister"] == 2 else t):
         if not artikel["tagnacht"] or re.search(r" [2-9] ?x | x ?[2-9] ", t):
-            return False
+            return "Menge"
     # Art
     arten, soll = arten_in(t), artikel["arten"]
     if artikel["tagnacht"]:
         anders = "nacht|night" if artikel["tagnacht"] == "tag" else "tag|day"
         selbst = "tag|day" if artikel["tagnacht"] == "tag" else "nacht|night"
         if "mini" not in arten or arten - {"mini", "bundle", "display"}:
-            return False
+            return "Art"
         if not hat(selbst, t) or hat(anders, t) or not arten & {"bundle", "display"}:
-            return False
+            return "Art"
     elif arten != soll:
-        return False
+        return "Art"
     if "display" in soll and (not hat("18|18er|18x", t) or hat("36|36er|36x", t)):
-        return False
+        return "Art"
     if not soll and not hat(KOLLEKTION, t):
-        return False
+        return "Art"
     if artikel["premium"] and not hat(PREMIUM, t):
-        return False
+        return "Art"
     if not artikel["premium"] and not soll and hat(PREMIUM, t):
-        return False
+        return "Art"
     if artikel["blister"]:
         drei = hat("3er|3 pack|3pack|3 booster|3x|3 x|3 boosterpacks|dreier|3erblister", t)
         zwei = hat("2er|2 pack|2pack|2 booster|2x|2 x|2 boosterpacks|zweier|2erblister", t)
         if (drei, zwei) != (artikel["blister"] == 3, artikel["blister"] == 2):
-            return False
+            return "Art"
     if artikel["serie"] and (not hat("(serie|series|set|vol|teil) 3", t)
                              or hat("(serie|series|set|vol|teil) [124-9]", t)):
-        return False
+        return "Art"
     if artikel["illumina"] and not hat("illumina|illumina city|lumiose", t):
-        return False
+        return "Art"
     if not artikel["illumina"] and hat("illumina|lumiose", t):
-        return False
+        return "Art"
     # Figur: die richtige muss drinstehen, keine fremde dazu
     figuren = artikel["figuren"]
     if figuren:
         da = namen_in(t)
         if figuren[0] not in da or da - set(figuren):
-            return False
+            return "Figur"
         if artikel["name"].startswith("Relaxo") and da != set(figuren):
-            return False
+            return "Figur"
     if artikel["xy"]:
         form = re.findall(r" (?:glurak|charizard) (?:ex )?([xy]) ", t)
         if form != [artikel["xy"]] or " x " in t and " y " in t:
-            return False
-    return True
+            return "Figur"
+    return ""
+
+
+def passt(artikel, titel):
+    return not einwand(artikel, titel)
 
 
 # Wenige breite Suchen statt 65 einzelner, das schont das Tageslimit von eBay.
 # (Suchwörter, Mindestpreis)
 SUCHEN = [
-    ("(30,30th) (Ultra,UPC,Premium,Ditto,Ordner,Binder,Figuren,Figur,Figure)", 20),
+    ("(30,30th) (Ultra,UPC,Ultrapremium)", 105),
+    ("(Prismatische,Prismatic) (Super,Premium,Figuren,Figur)", 40),
+    ("(Herrschaft,Dunkelnacht,Ordnung,Funken,Reign,Pitch,Perfect,Surging) Display", 45),
+    ("(Herrschaft,Reign,Chaos,Rising) (Trainer,ETB,TTB)", 27),
+    ("(30,30th) (Premium,Ditto,Ordner,Binder,Figuren,Figur,Figure)", 20),
     ("(30,30th) (Trainer,ETB,TTB,Bundle,Boosterbundle)", 15),
     ("(30,30th) (Tin,Tins,Minitin,Tinbox)", 7),
     ("(30,30th) (Quajutsu,Feelinara,Greninja,Sylveon,Kampfdeck,Deck)", 12),
     ("(30,30th) (Blister,Poster,Posterkollektion,Sticker)", 6),
-    ("Delta (Herrschaft,Reign) (Display,Trainer,ETB,TTB,Bundle,Boosterbundle,Blister)", 8),
-    ("(Dunkelnacht,Pitch) (Display,Bundle,Boosterbundle,Blister)", 8),
-    ("Chaos (Wachsendes,Rising) (Trainer,ETB,TTB,Bundle,Boosterbundle,Blister)", 8),
-    ("(Optimale,Perfect) (Display,Bundle,Boosterbundle,Blister)", 8),
-    ("(Funken,Surging) (Display,Bundle,Boosterbundle)", 15),
-    ("(Prismatische,Prismatic) (Premium,Bundle,Boosterbundle,Tin,Tins,Minitin)", 7),
+    ("Delta (Herrschaft,Reign) (Bundle,Boosterbundle,Blister)", 8),
+    ("(Dunkelnacht,Pitch) (Bundle,Boosterbundle,Blister)", 8),
+    ("Chaos (Wachsendes,Rising) (Bundle,Boosterbundle,Blister)", 8),
+    ("(Optimale,Perfect) (Bundle,Boosterbundle,Blister)", 8),
+    ("(Funken,Surging) (Bundle,Boosterbundle)", 15),
+    ("(Prismatische,Prismatic) (Bundle,Boosterbundle,Tin,Tins,Minitin)", 7),
     ("(Zwielicht,Twilight) (Trainer,ETB,TTB)", 30),
     ("(Sniebel,Sneasel,Entoron,Golduck) Blister", 8),
     ("Mega (Glurak,Charizard,Gengar,Pixi,Clefable,Darkrai,Zeraora) (Tin,Tins)", 12),
@@ -245,6 +255,8 @@ def vergleiche(zeilen, suche, trends):
                     angebote[a["itemId"]] = a
                 if (seite + 1) * 200 >= antwort.get("total", 0):
                     break
+            else:
+                print("Vergleich, zu viele Treffer:", begriff, antwort.get("total"))
         except OSError as fehler:
             print("Vergleich, Suche übersprungen:", begriff, fehler)
             luecken.append(begriff)
@@ -269,6 +281,17 @@ def vergleiche(zeilen, suche, trends):
                 "b": (a.get("image") or {}).get("imageUrl", ""),
                 "l": a["itemLocation"]["country"], "w": int(summe[0] / richt < 0.7),
             }
+    for x in artikel:  # nur Zahlen ins Protokoll, keine Angebote
+        if not beste[x["asin"]]:
+            gruende = {}
+            for a in angebote.values():
+                t = wortform(a["title"])
+                if arten_in(t) == x["arten"] and (not x["figuren"] or x["figuren"][0] in namen_in(t)):
+                    summe = gesamt(a)
+                    g = einwand(x, a["title"]) or ("Zustand" if not brauchbar(a) else
+                                                   "Versand" if not summe else "Preis")
+                    gruende[g] = gruende.get(g, 0) + 1
+            print("Vergleich, nichts für", x["set"], x["name"], gruende)
     if luecken:  # bei Aussetzern nicht "kein Angebot" behaupten
         beste = {k: v for k, v in beste.items() if v}
     return beste
