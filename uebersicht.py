@@ -165,7 +165,17 @@ justify-content:space-between;gap:8px}
 padding:9px 14px;font-size:14px;font-weight:700;text-decoration:none;
 white-space:nowrap}
 .stand.kn2{margin-top:-4px}
-.kn2 a{flex:1;text-align:center}
+.kn2 a,.kn2 button{flex:1;text-align:center;box-sizing:border-box;min-height:44px;padding:0 6px;
+display:flex;align-items:center;justify-content:center;white-space:nowrap;
+border:1px solid #ffcb05;background:none;color:#ffcb05;font-size:14px;
+font-weight:700;font-family:inherit;line-height:1.2}
+.kn2 button.an{background:#ffcb05;color:#111}
+.kn2 button:disabled{opacity:.6}
+#nm{background:#1f2533;border-radius:12px;padding:10px 14px;margin-bottom:10px;
+font-size:14px;line-height:1.4}
+.uz{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:8px}
+.uz label{color:#c9d0e0;font-size:16px}
+#bb input{display:block;width:100%;box-sizing:border-box;margin:8px 0 0}
 .alarm{background:#5a1d1d;color:#fff;border-radius:12px;padding:12px 14px;
 margin-bottom:10px;font-size:15px}
 .cm{display:flex;gap:8px;margin:-4px 0 12px}
@@ -402,7 +412,7 @@ function auf(w){
   $('bh').hidden=!da;
   $('bo').hidden=!da;
   $('b1').hidden=false;
-  $('b2').hidden=true;
+  $('b2').hidden=$('b3').hidden=$('b4').hidden=true;
   $('bd').hidden=$('bb').hidden=false;
   document.body.style.overflow='hidden';
 }
@@ -424,6 +434,89 @@ $('bo').onclick=()=>{
 };
 $('bd').onclick=$('bx').onclick=$('by').onclick=zu;
 document.querySelectorAll('.w').forEach(knopf);
+
+// Nachtruhe mit einem Tipp: startet bei GitHub die Aufgabe ruhe.yml
+(()=>{
+  const n=$('nr'), API='https://api.github.com/repos/MertkanBln/ebay-melder/';
+  const hol=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+  const leg=(k,v)=>{try{v===null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}};
+  let an=n.dataset.an=='1', zeit=n.dataset.zeit, schluessel=hol('appkey'), offenZiel=null;
+  try{ // eben umgeschaltet, aber die Seite ist noch nicht neu gebaut
+    const m=JSON.parse(hol('ruhe'));
+    if(m&&m.zeit>+n.dataset.bau){an=m.an;zeit=m.uhr||zeit;}
+  }catch(e){}
+  const zeig=()=>{
+    n.classList.toggle('an',an);
+    n.setAttribute('aria-pressed',an);
+    n.textContent=an?'🌙 Ruhe an':'🌙 Ruhe aus';
+    $('nz').textContent='🕐 '+zeit+' Uhr';
+  };
+  const sag=t=>{$('nm').textContent=t;$('nm').hidden=!t;};
+  const kopf=()=>({Authorization:'Bearer '+schluessel,Accept:'application/vnd.github+json'});
+  function frage(text){
+    $('b1').hidden=$('b2').hidden=$('b4').hidden=true;
+    $('b3').hidden=$('bd').hidden=$('bb').hidden=false;
+    $('sm').textContent=text||'';
+    $('sk').value='';
+  }
+  async function bestaetigt(ziel,uhr){
+    for(let i=0;i<15;i++){
+      await new Promise(f=>setTimeout(f,4000));
+      try{
+        const a=await fetch(API+'contents/ruhe.txt?t='+Date.now(),{cache:'no-store',
+          headers:{...kopf(),Accept:'application/vnd.github.raw+json'}});
+        if(!a.ok) continue;
+        const t=(await a.text()).split('\\n').filter(z=>!z.startsWith('#')).join(' ');
+        if(/aus/i.test(t)!=ziel&&t.replace(/\\s/g,'').includes(uhr.replace('–','-'))) return true;
+      }catch(e){}
+    }
+    return false;
+  }
+  async function schalte(ziel,uhr){
+    if(!schluessel){offenZiel=[ziel,uhr];return frage();}
+    n.disabled=$('nz').disabled=true;
+    n.textContent='🌙 Moment …';
+    let code=0;
+    try{
+      code=(await fetch(API+'actions/workflows/ruhe.yml/dispatches',{method:'POST',
+        headers:kopf(),body:JSON.stringify({ref:'main',inputs:{stand:ziel?'an':'aus',zeit:uhr.replace('–','-')}})})).status;
+    }catch(e){}
+    if(code==204||code==200){
+      sag('Wird gespeichert, das dauert etwa eine halbe Minute …');
+      if(await bestaetigt(ziel,uhr)){
+        an=ziel;zeit=uhr;
+        leg('ruhe',JSON.stringify({an,uhr,zeit:Math.floor(Date.now()/1000)}));
+        sag('');
+      }else sag('Noch nicht bestätigt. Bitte die Seite in einer Minute neu laden.');
+    }else if(code==401){
+      schluessel=null;leg('appkey',null);offenZiel=[ziel,uhr];
+      frage('Der Schlüssel stimmt nicht oder ist abgelaufen.');
+    }else if(code==403||code==404)
+      sag('Das hat GitHub abgelehnt. Beim Schlüssel fehlt das Recht „Actions: Read and write“, oder die Datei ruhe.yml fehlt noch.');
+    else sag('Hat nicht geklappt. Bitte gleich nochmal versuchen.'+(code?' ('+code+')':''));
+    n.disabled=$('nz').disabled=false;
+    zeig();
+  }
+  n.onclick=()=>schalte(!an,zeit);
+  for(let h=0;h<24;h++) ['zv','zb'].forEach(i=>$(i).add(new Option(h+' Uhr',h)));
+  $('nz').onclick=()=>{
+    const [v,b]=zeit.split('–');
+    $('zv').value=parseInt(v);$('zb').value=parseInt(b);$('zm').textContent='';
+    $('b1').hidden=$('b2').hidden=$('b3').hidden=true;
+    $('b4').hidden=$('bd').hidden=$('bb').hidden=false;
+  };
+  $('zs').onclick=()=>{
+    if($('zv').value==$('zb').value){$('zm').textContent='Von und Bis müssen verschieden sein.';return;}
+    zu();schalte(true,$('zv').value+'–'+$('zb').value);
+  };
+  $('sx').onclick=$('zx').onclick=zu;
+  $('ss').onclick=()=>{
+    const v=$('sk').value.trim().replace(/^Bearer\\s+/i,'');
+    if(!/^(github_pat_|ghp_)\\w{20,}$/.test(v)){$('sm').textContent='Der Schlüssel fängt mit github_pat_ an. Bitte ganz einsetzen.';return;}
+    schluessel=v;leg('appkey',v);$('sk').value='';zu();schalte(...offenZiel);
+  };
+  zeig();
+})();
 """
 
 
@@ -565,12 +658,22 @@ def lade_ruhe():
     return zeiten[0], zeiten[1]
 
 
-def ruhe_text():
-    ruhe = lade_ruhe()
-    if not ruhe:
-        return "aus"
-    return "–".join(f"{m // 60}" + (f":{m % 60:02d}" if m % 60 else "")
-                    for m in ruhe) + " Uhr"
+def ruhe_knopf():
+    """Knopf, der die Nachtruhe mit einem Tipp an- oder ausschaltet"""
+    zeit = "4–11"
+    try:
+        with open("ruhe.txt", encoding="utf-8-sig") as f:
+            rest = " ".join(z for z in f.read().splitlines()
+                            if not z.lstrip().startswith("#"))
+        fund = re.search(r"(\d{1,2}(?::\d{2})?)\s*-\s*(\d{1,2}(?::\d{2})?)", rest)
+        if fund:
+            zeit = f"{fund[1]}–{fund[2]}"
+    except (OSError, UnicodeDecodeError):
+        pass
+    an = "1" if lade_ruhe() else "0"
+    return (f"<button id='nr' data-an='{an}' data-zeit='{zeit}' "
+            f"data-bau='{int(time.time())}'>🌙 Ruhe</button>"
+            "<button id='nz' aria-label='Uhrzeit der Nachtruhe ändern'></button>")
 
 
 def reiter(aktiv):
@@ -641,10 +744,10 @@ seite = [
     reiter("./"),
     "<h1>⚡ Meine Angebote</h1>",
     f"<div class='stand'>Stand: {jetzt}</div><div class='stand kn2'>",
-    "<a href='https://github.com/MertkanBln/ebay-melder/edit/main/ruhe.txt' "
-    f"target='_blank' rel='noopener'>🌙 Nachtruhe: {ruhe_text()}</a>",
+    ruhe_knopf(),
     "<a href='https://github.com/MertkanBln/ebay-melder/edit/main/produkte.txt' "
     "target='_blank' rel='noopener'>＋ Produkt</a></div>",
+    "<div id='nm' role='status' hidden></div>",
     push_status(),
     "<input id='q' placeholder='Suchen…'>",
     "<select id='s'>",
@@ -727,7 +830,19 @@ seite.append(
     "<div id='b2' hidden><h3>Noch ein Schritt</h3>"
     "<p>Öffne deinen Kalender, tippe auf den Termin „Auktion endet“ und dann auf "
     "„Ereignis löschen“. Erst danach klingelt es nicht mehr.</p>"
-    "<button id='by'>Verstanden</button></div></div>"
+    "<button id='by'>Verstanden</button></div>"
+    "<div id='b3' hidden><h3>Einmalig: dein Schlüssel</h3>"
+    "<p>Damit die App die Nachtruhe umschalten darf. Er bleibt nur in diesem "
+    "Browser gespeichert.</p>"
+    "<input id='sk' type='password' placeholder='github_pat_…' autocomplete='off' "
+    "aria-label='GitHub-Schlüssel'><p id='sm'></p>"
+    "<button id='ss'>Speichern</button><button id='sx'>Abbrechen</button></div>"
+    "<div id='b4' hidden><h3>🌙 Ruhe von wann bis wann?</h3>"
+    "<p>In dieser Zeit kommen keine einzelnen Nachrichten, danach eine "
+    "Zusammenfassung.</p><div class='uz'><label>Von<select id='zv'></select>"
+    "</label><label>Bis<select id='zb'></select></label></div><p id='zm'></p>"
+    "<button id='zs'>Speichern und einschalten</button>"
+    "<button id='zx'>Abbrechen</button></div></div>"
 )
 seite.append(f"<script>{JS}</script>")
 
