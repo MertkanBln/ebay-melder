@@ -4,28 +4,13 @@ import re
 import time
 from datetime import date, datetime, timedelta, timezone
 
-from gemeinsam import SETS, wortform
+from produktinfo import deutsch, info
 
 SPIEGEL = "https://raw.githubusercontent.com/ZyzyThePizi/pokemon-price-data/main/prices/"
 ARTEN = [(" Booster Box (18 Boosters)", "18er Display"), (" Booster Box", "Display"),
          (" Elite Trainer Box", "Top-Trainer-Box"), (" Booster Bundle", "Boosterbundle")]
-TAGE = 35  # so viele Tage bleiben gespeichert
-BINDESTRICH = {"delta reign": "Delta-Herrschaft", "mega evolution": "Mega-Entwicklung",
-               "30th celebration": "30 Jahre", "obsidian flames": "Obsidianflammen"}
-
-
-def deutsch(name):
-    """Deutscher Set-Name, sonst bleibt der englische"""
-    n = wortform(name).strip()
-    if n in BINDESTRICH:
-        return BINDESTRICH[n]
-    for d, e in SETS.items():
-        if e == n:
-            return " ".join(w if w in ("im", "in", "der", "des", "und") else w.capitalize()
-                            for w in d.split())
-    kern = name.rsplit(" ", 1)[0]  # "Paradox Rift Roaring Moon": nur das Set übersetzen
-    anfang = deutsch(kern) if " " in name else name
-    return anfang + name[len(kern):] if anfang != kern and " " in name else name
+TAGE = 100  # so viele Tage bleiben gespeichert
+SPANNEN = {7: 5, 14: 5, 30: 8, 90: 15}  # Tage: so oft muss sich der Preis bewegt haben
 
 
 def auswahl(liste):
@@ -38,7 +23,7 @@ def auswahl(liste):
     funde = {}
     for p in liste:
         t = teil(p[1])
-        if t and t[0] in hier and "Center" not in t[0]:
+        if t and t[0] in hier and "Center" not in t[0] and "Battle Deck" not in t[0]:
             funde[p[0]] = t
     return funde
 
@@ -49,6 +34,11 @@ def verlauf(preise, lade, abruf):
         alt = lade()
     except Exception:
         alt = {}
+    try:  # Verlauf seit September 2026, damit 30 und 90 Tage sofort gehen
+        with open("verlauf_start.json", encoding="utf-8") as f:
+            alt = {**json.load(f), **alt}
+    except (OSError, ValueError):
+        pass
     if not preise:
         return alt
     heute = date.fromisoformat(preise["stand"])
@@ -71,27 +61,34 @@ def verlauf(preise, lade, abruf):
 
 def trends(preise, tage, spanne):
     """Die größten Gewinner und Verlierer, nur Produkte, die regelmäßig verkauft werden"""
-    if not preise or not tage:
-        return None
     ende = date.fromisoformat(preise["stand"])
-    # der Vergleichstag darf höchstens zwei Tage danebenliegen
-    start = next((t for t in ((ende - timedelta(days=spanne - i)).isoformat() for i in (0, -1, 1, -2, 2))
-                  if t in tage), None)
-    if not start:
+    ziel = ende - timedelta(days=spanne)
+    # der Vergleichstag darf bei kurzen Zeiträumen höchstens zwei Tage danebenliegen
+    start = min(tage, key=lambda t: abs((date.fromisoformat(t) - ziel).days))
+    if abs((date.fromisoformat(start) - ziel).days) > (2 if spanne < 30 else 5):
         return None
     zeit = [t for t in tage if start <= t <= ende.isoformat()]
     liste = []
-    for nummer, (name, art) in auswahl(preise["p"]).items():
+    for nummer in auswahl(preise["p"]):
         kurve = [tage[t][str(nummer)] for t in zeit if str(nummer) in tage[t]]
         if (str(nummer) not in tage[start] or len(kurve) < len(zeit) * 0.8
-                or not 2000 <= kurve[0] or kurve[-1] > 100000 or len(set(kurve)) < 5):
+                or not 2000 <= kurve[0] or kurve[-1] > 100000
+                or len(set(kurve)) < SPANNEN[spanne]):
             continue
-        prozent = (kurve[-1] / kurve[0] - 1) * 100
+        prozent = round((kurve[-1] / kurve[0] - 1) * 100, 1)
         if abs(prozent) >= 1:
-            liste.append([deutsch(name), art, kurve[-1], round(prozent, 1), kurve, nummer])
-    liste.sort(key=lambda x: x[3])
-    return {"auf": [x for x in liste[::-1] if x[3] > 0][:10],
-            "ab": [x for x in liste if x[3] < 0][:10], "von": start}
+            liste.append([nummer, prozent])
+    liste.sort(key=lambda x: x[1])
+    return {"auf": [x for x in liste[::-1] if x[1] > 0][:10],
+            "ab": [x for x in liste if x[1] < 0][:10], "von": start}
+
+
+def produkte(preise, tage, listen):
+    """Name, Kurve, UVP und Inhalt für alle Produkte, die in den Listen stehen"""
+    noetig = {n for x in listen.values() if x for k in ("auf", "ab") for n, _ in x[k]}
+    wahl, wert = auswahl(preise["p"]), {p[0]: p[2] for p in preise["p"]}
+    return {n: {"n": deutsch(wahl[n][0]), "a": wahl[n][1], "c": wert[n],
+                "k": [w.get(str(n)) for w in tage.values()], **info(*wahl[n])} for n in noetig}
 
 
 def termine():
@@ -152,7 +149,11 @@ def baue(preise, abruf, seite, text, falten):
         tage = verlauf(preise, lambda: abruf(f"{seite}verlauf.json?t={int(time.time())}"), abruf)
         with open("_site/verlauf.json", "w", encoding="utf-8") as f:
             json.dump(tage, f, separators=(",", ":"))
-        ergebnis["trends"] = {str(n): trends(preise, tage, n) for n in (7, 14)}
+        if preise and tage:
+            listen = {str(n): trends(preise, tage, n) for n in SPANNEN}
+            ergebnis["p"] = produkte(preise, tage, listen)
+            ergebnis["tage"] = list(tage)
+            ergebnis["trends"] = listen
     except Exception as fehler:
         print("Trends übersprungen:", repr(fehler))
     try:

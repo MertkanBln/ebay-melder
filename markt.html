@@ -19,17 +19,17 @@ h2{margin:20px 2px 8px;font-size:18px}
 .wahl{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:14px;background:#171b25}
 .wahl button{min-height:46px;padding:0;border:0;border-radius:11px;background:none;color:#c9d0e0;font-size:16px;font-weight:700}
 .wahl button[aria-pressed=true]{background:#ffcb05;color:#111}
-.klein{width:208px;margin-top:12px}
+.klein{grid-template-columns:repeat(4,1fr);margin-top:12px}
 .klein button{min-height:40px;font-size:14px}
 .klein button[aria-pressed=true]{background:#2a3040;color:#fff}
 .li{overflow:hidden;border:1px solid #2a3040;border-radius:16px;background:#171b25}
-.li>*{display:flex;align-items:center;gap:10px;width:100%;padding:11px 12px;border:0;border-top:1px solid #2a3040;background:none;color:#eef;text-decoration:none;text-align:left}
+.li>*{display:flex;align-items:center;gap:8px;width:100%;padding:11px 12px;border:0;border-top:1px solid #2a3040;background:none;color:#eef;text-decoration:none;text-align:left}
 .li>*:first-child{border-top:0}
 .m{flex:1;min-width:0}
 .m b{display:block;font-size:16px;line-height:1.25;overflow-wrap:anywhere}
 .m small{display:block;margin-top:2px;color:#a2abc0;font-size:13px;line-height:1.35}
 .li svg{flex:none}
-.pz{flex:none;width:68px;text-align:right;font-size:15px;font-weight:800;font-variant-numeric:tabular-nums}
+.pz{flex:none;width:63px;text-align:right;font-size:15px;font-weight:800;font-variant-numeric:tabular-nums}
 .auf .pz{color:#7fd6a8}
 .ab .pz{color:#ff8a80}
 .li .me{justify-content:center;min-height:46px;color:#ffcb05;font-size:15px;font-weight:700}
@@ -44,6 +44,33 @@ h2{margin:20px 2px 8px;font-size:18px}
 .held b{display:block;margin:3px 0;font-size:24px;line-height:1.15}
 .held i{display:inline-block;margin-top:9px;padding:6px 11px;border-radius:99px;background:#14142b;color:#ffd21f;font-size:13px;font-style:normal;font-weight:800}
 p{margin:12px 2px 0;color:#a2abc0;font-size:13px;line-height:1.45}
+.pf{flex:none;margin-left:-4px;color:#8b93a7}
+dialog{box-sizing:border-box;width:100%;max-width:520px;max-height:94vh;margin:auto auto 0;padding:18px 16px calc(16px + env(safe-area-inset-bottom));border:0;border-top:1px solid #2a3040;border-radius:22px 22px 0 0;background:#171b25;color:#eef;overflow-y:auto}
+dialog::backdrop{background:rgba(0,0,0,.65)}
+.dk{display:flex;gap:10px;align-items:flex-start}
+.dk div{flex:1;min-width:0}
+.dk h2{margin:0;font-size:23px;line-height:1.2;overflow-wrap:anywhere}
+.dk small,.un{color:#a2abc0;font-size:14px}
+#dx{flex:none;display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:#2a3040;color:#fff}
+.pr{display:flex;align-items:baseline;gap:10px;margin-top:12px}
+.pr strong{font-size:34px;line-height:1.15;font-variant-numeric:tabular-nums}
+.pr b{font-size:17px}
+.plus{color:#7fd6a8}
+.minus{color:#ff8a80}
+.kv{margin-top:10px;padding:10px;border-radius:16px;background:#0e1117}
+.kv svg{display:block;width:100%;height:auto}
+.kv div{display:flex;justify-content:space-between;gap:8px;padding:6px 3px 0;color:#c9d0e0;font-size:13px;font-weight:600}
+dialog .klein{margin-top:8px;background:#0e1117}
+.kc{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.kc div{padding:11px 12px;border-radius:14px;background:#0e1117}
+.kc small{display:block;color:#a2abc0;font-size:13px;line-height:1.35}
+.kc b{display:block;margin:2px 0;font-size:19px}
+dialog h3{margin:16px 2px 8px;font-size:17px}
+dialog ul{margin:0;padding:11px 14px 11px 34px;border-radius:14px;background:#0e1117;font-size:15px;line-height:1.6}
+dialog li::marker{color:#ffcb05;content:'✓  '}
+.kn{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
+.kn a{display:flex;align-items:center;justify-content:center;min-height:50px;border:1px solid #ffcb05;border-radius:13px;color:#ffcb05;font-size:15px;font-weight:800;text-decoration:none;text-align:center}
+.kn a:first-child{background:#ffcb05;color:#111}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -53,15 +80,16 @@ p{margin:12px 2px 0;color:#a2abc0;font-size:13px;line-height:1.45}
 <h1>Markt</h1>
 <div class="wahl" id="w"><button type="button" data-w="trends">📈 Trends</button><button type="button" data-w="termine">📅 Termine</button></div>
 <div id="trends">
-<div class="wahl klein" id="t"><button type="button" data-t="7">7 Tage</button><button type="button" data-t="14">14 Tage</button></div>
+<div class="wahl klein" id="t"><button type="button" data-t="7">7 Tage</button><button type="button" data-t="14">14 Tage</button><button type="button" data-t="30">30 Tage</button><button type="button" data-t="90">90 Tage</button></div>
 <div id="tl"></div>
 </div>
 <div id="termine"></div>
+<dialog id="dp" aria-labelledby="dn"><div class="dk"><div><h2 id="dn"></h2><small id="da"></small></div><button type="button" id="dx" aria-label="Schließen"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div><div id="di"></div></dialog>
 </main>
 <script>
 const M=window.MARKT||{trends:{},termine:[]}, $=i=>document.getElementById(i);
 const neu=(art,klasse,text)=>{const x=document.createElement(art);if(klasse) x.className=klasse;if(text!==undefined) x.textContent=text;return x;};
-const euro=c=>(c/100).toFixed(2).replace('.',',')+' €';
+const euro=c=>(c/100).toFixed(2).replace('.',',')+'\u00a0€';
 const tag=t=>new Date(t+'T12:00:00');
 const kurz=t=>tag(t).toLocaleDateString('de-DE',{day:'numeric',month:'numeric',year:'numeric'});
 let was='trends', spanne='7', offen={};
@@ -69,26 +97,30 @@ try{was=localStorage.getItem('markt')=='termine'?'termine':'trends';}catch(e){}
 function kurve(w,farbe){
   const a=Math.min(...w), b=Math.max(...w), n='http://www.w3.org/2000/svg';
   const s=document.createElementNS(n,'svg'), p=document.createElementNS(n,'polyline');
-  s.setAttribute('viewBox','0 0 72 30');s.setAttribute('width','72');s.setAttribute('height','30');s.setAttribute('aria-hidden','true');
+  s.setAttribute('viewBox','0 0 72 30');s.setAttribute('width','56');s.setAttribute('height','30');s.setAttribute('aria-hidden','true');
   p.setAttribute('points',w.map((v,i)=>(1+i*70/(w.length-1)).toFixed(1)+','+(26-(v-a)/((b-a)||1)*22).toFixed(1)).join(' '));
   p.setAttribute('style','fill:none;stroke:'+farbe+';stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round');
   s.append(p);
   return s;
 }
+const prozent=p=>(p>0?'+':p<0?'−':'')+Math.abs(p).toFixed(1).replace('.',',')+' %';
+// Preise eines Produkts seit dem Vergleichstag: [[Tag, Cent], …]
+const verlauf=(p,von)=>M.tage.map((t,i)=>[t,p.k[i]]).filter(x=>x[0]>=von&&x[1]);
+function knoepfe(box,aktiv){box.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t==aktiv));}
 function trends(){
   const x=(M.trends||{})[spanne], box=$('tl');
   box.replaceChildren();
-  document.querySelectorAll('#t button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t==spanne));
-  if(!x){box.append(neu('p','','Gerade gibt es keine Preisdaten. Schau später noch einmal rein.'));return;}
+  knoepfe($('t'),spanne);
+  if(!x){box.append(neu('p','','Für diesen Zeitraum gibt es gerade keine Preisdaten.'));return;}
   [['auf','Gestiegen','var(--dgr)'],['ab','Gefallen','var(--dro)']].forEach(([k,titel,farbe])=>{
     box.append(neu('h2','',titel));
     if(!x[k].length){box.append(neu('p','','Nichts Auffälliges.'));return;}
     const l=neu('div','li '+k);
-    x[k].slice(0,offen[k]?10:5).forEach(([name,art,cent,proz,w,nr])=>{
-      const z=neu('a'), m=neu('div','m');
-      z.href='https://www.cardmarket.com/de/Pokemon/Products?idProduct='+nr;z.target='_blank';z.rel='noopener';
-      m.append(neu('b','',name),neu('small','',art+' · '+euro(cent)));
-      z.append(m,kurve(w,farbe),neu('div','pz',(proz>0?'+':'−')+Math.abs(proz).toFixed(1).replace('.',',')+' %'));
+    x[k].slice(0,offen[k]?10:5).forEach(([nr,proz])=>{
+      const p=M.p[nr], z=neu('button'), m=neu('div','m');
+      z.type='button';z.onclick=()=>zeigProdukt(nr,spanne);
+      m.append(neu('b','',p.n),neu('small','',p.a+' · '+euro(p.c)));
+      z.append(m,kurve(verlauf(p,x.von).map(w=>w[1]),farbe),neu('div','pz',prozent(proz)),neu('span','pf','›'));
       l.append(z);
     });
     if(x[k].length>5){
@@ -100,6 +132,55 @@ function trends(){
   });
   box.append(neu('p','','Cardmarket-Trend vom '+kurz(M.stand)+' im Vergleich zum '+kurz(x.von)+', alle Sprachen zusammen. Selten verkaufte Produkte fehlen, weil ihre Preise zu stark springen.'));
 }
+function zeigProdukt(nr,sp){
+  const p=M.p[nr], box=$('di');
+  // Zeiträume, für die es bei diesem Produkt genug Preise gibt
+  const geht=t=>M.trends[t]&&verlauf(p,M.trends[t].von).length>2;
+  const w=verlauf(p,M.trends[sp].von), z=w.map(x=>x[1]), a=Math.min(...z), b=Math.max(...z), proz=Math.round((z[z.length-1]/z[0]-1)*1000)/10;
+  const farbe=proz<0?'var(--dro)':'var(--dgr)';
+  $('dn').textContent=p.n;$('da').textContent=p.a+(p.e?' · Set von '+p.e:'');
+  box.replaceChildren();
+  const pr=neu('div','pr');
+  pr.append(neu('strong','',euro(p.c)),neu('b',proz<0?'minus':'plus',prozent(proz)));
+  box.append(pr,neu('div','un','Cardmarket-Trend, seit '+kurz(w[0][0])));
+  const ch=neu('div','kv'), n='http://www.w3.org/2000/svg', s=document.createElementNS(n,'svg');
+  s.setAttribute('viewBox','0 0 340 120');s.setAttribute('role','img');s.setAttribute('aria-label','Preisverlauf von '+euro(z[0])+' auf '+euro(p.c));
+  const t0=tag(w[0][0]), t1=tag(w[w.length-1][0]);
+  const pt=w.map(([t,c])=>(5+330*(tag(t)-t0)/((t1-t0)||1)).toFixed(1)+','+(112-104*(c-a)/((b-a)||1)).toFixed(1)).join(' ');
+  [['5,117 '+pt+' 335,117','fill:'+farbe+';opacity:.14;stroke:none'],[pt,'fill:none;stroke:'+farbe+';stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round']].forEach(([q,st])=>{
+    const l=document.createElementNS(n,'polyline');
+    l.setAttribute('points',q);l.setAttribute('style',st);s.append(l);
+  });
+  const mm=neu('div');
+  mm.append(neu('span','','Tief '+euro(a)),neu('span','','Hoch '+euro(b)));
+  ch.append(s,mm);
+  const wahl=neu('div','wahl klein');
+  ['7','14','30','90'].forEach(t=>{
+    const k=neu('button','',t+' Tage');
+    k.type='button';k.dataset.t=t;k.disabled=!geht(t);k.onclick=()=>zeigProdukt(nr,t);
+    wahl.append(k);
+  });
+  knoepfe(wahl,sp);
+  box.append(ch,wahl);
+  const kc=neu('div','kc'), feld=(x,y,u)=>{const f=neu('div');f.append(neu('small','',x),neu('b','',y),neu('small','',u));kc.append(f);};
+  const v=p.u?p.c/p.u:0;
+  if(p.u) feld('UVP',euro(p.u),v>=1.15?'Preis ist '+v.toFixed(1).replace('.',',')+'-mal so hoch':v<.97?'Preis liegt darunter':'Preis liegt nah dran');
+  else feld('UVP','Nicht bekannt','Älteres Produkt');
+  if(p.b) feld('Pro Booster',euro(p.c/p.b),'bei '+p.b+' Boostern');
+  box.append(kc);
+  if(p.i.length){
+    const u=neu('ul');
+    p.i.forEach(x=>u.append(neu('li','',x)));
+    box.append(neu('h3','','Das ist drin'),u);
+  }
+  const kn=neu('div','kn'), link=(text,url)=>{const l=neu('a','',text);l.href=url;l.target='_blank';l.rel='noopener';kn.append(l);};
+  link('🇩🇪 Cardmarket','https://www.cardmarket.com/de/Pokemon/Products?idProduct='+nr+'&language=3');
+  link('Bei eBay suchen','https://www.ebay.de/sch/i.html?_nkw='+encodeURIComponent('Pokemon '+p.n.replace(/&/g,'')+' '+p.a.replace(/-/g,' ')+' deutsch')+'&LH_BIN=1&_sop=15');
+  box.append(kn);
+  if(!$('dp').open){$('dp').showModal();$('dp').scrollTop=0;document.activeElement.blur();}
+}
+$('dx').onclick=()=>$('dp').close();
+$('dp').onclick=e=>{if(e.target==$('dp')) $('dp').close();};
 function termine(){
   const box=$('termine'), jetzt=new Date();
   jetzt.setHours(12,0,0,0);
