@@ -1351,7 +1351,7 @@ def karte(a, bestes=False):
 
 jetzt = datetime.now(ZoneInfo("Europe/Berlin")).strftime("%d.%m.%Y %H:%M")
 # Reiter: nur für Seiten, die es im Repository gibt
-REITER = [("./", "eBay", None), ("amazon.html", "Amazon", "amazon.html"),
+REITER = [("heute.html", "Heute", "heute.html"), ("./", "eBay", None), ("amazon.html", "Amazon", "amazon.html"),
           ("paypal.html", "PayPal", "paypal.html"),
           ("sammlung.html", "Sammlung", "sammlung.html"),
           ("markt.html", "Markt", "markt.html")]
@@ -1456,6 +1456,8 @@ MENUE_CSS = FARBWERTE + """
 .kopf{display:flex;gap:6px;margin-bottom:16px}
 .kopf .tabs{display:flex;flex:1;min-width:0;gap:2px;margin:0;padding:4px}
 .kopf .tabs a{flex:1 1 auto;padding:0 3px;font-size:13px}
+.kopf .tabs a[data-n=Heute]{flex:0 0 36px}
+@media(max-width:374px){.kopf .tabs{overflow-x:auto;scrollbar-width:none}.kopf .tabs a{padding:0 7px}}
 #mn{flex:none;display:grid;place-items:center;width:46px;margin:0;padding:0;
 border:1px solid var(--dli);border-radius:16px;background:var(--dka);color:var(--dgt)}
 .un .plus{color:#7fd6a8!important}
@@ -1530,7 +1532,7 @@ addEventListener('storage',()=>aussehen());
 })()"""
 REIHE_JS = """(()=>{try{
 const t=document.querySelector('.kopf .tabs'), f=JSON.parse(localStorage.getItem('reiter')||'[]');
-const o=a=>{const i=f.indexOf(a.dataset.n);return i<0?99:i;};
+const o=a=>{const i=f.indexOf(a.dataset.n);return i<0?(a.dataset.n=='Heute'?-1:99):i;};
 [...t.children].sort((a,b)=>o(a)-o(b)).forEach(a=>t.append(a));
 }catch(e){}})()"""
 
@@ -1595,8 +1597,8 @@ function ziehen(z,g){
 $('mn').onclick=()=>{
   $('mr').replaceChildren(...reihe().map(a=>{
     const z=document.createElement('div'), s=document.createElement('span'), g=document.createElement('button');
-    z.dataset.n=a.dataset.n;s.textContent=a.textContent;g.type='button';g.innerHTML=GRIFF;
-    g.setAttribute('aria-label',a.textContent+' verschieben');
+    z.dataset.n=a.dataset.n;s.textContent=a.dataset.n;g.type='button';g.innerHTML=GRIFF;
+    g.setAttribute('aria-label',a.dataset.n+' verschieben');
     z.append(document.createElement('b'),s,g);ziehen(z,g);
     return z;
   }));
@@ -1795,7 +1797,8 @@ AUSSEHEN = f"<script>{AUSSEHEN_JS}</script>"
 def reiter(aktiv):
     links = "".join(
         f"<a href='{ziel}?v={BAU}' data-n='{text}'"
-        + (" class='an' aria-current='page'" if ziel == aktiv else "") + f">{text}</a>"
+        + (" class='an' aria-current='page'" if ziel == aktiv else "")
+        + (f" aria-label='{text}'>{zeichen('M4 11l8-7l8 7v9h-5v-6h-6v6H4z', 21)}</a>" if text == "Heute" else f">{text}</a>")
         for ziel, text, _ in REITER
     )
     return (f"<div class='kopf'><button id='mn' type='button' aria-label='Einstellungen'>"
@@ -1855,6 +1858,10 @@ seite = [
     "<!doctype html><html lang='de'><meta charset='utf-8'>",
     "<meta name='robots' content='noindex'>",
     "<meta name='viewport' content='width=device-width, initial-scale=1'>",
+    # vom Startbildschirm geöffnet: einmal mit "Heute" beginnen, danach bleibt jeder Reiter frei wählbar
+    "<script>try{if(navigator.standalone&&!sessionStorage.getItem('gestartet')&&!location.hash)"
+    "{sessionStorage.setItem('gestartet','1');location.replace('heute.html');}}catch(e){}</script>"
+    if os.path.exists("heute.html") else "",
     f"<title>{NAME}</title><style>{farbig(CSS)}</style>{KOPFZEILEN}{AUSSEHEN}",
     reiter("./"),
     ("<div class='marke'><img src='symbol.png' alt=''><div>" if SYMBOL else "<div><div>")
@@ -2014,8 +2021,9 @@ for ziel, _, datei in REITER:
             f.write(inhalt)
 with open("_site/index.html", "w", encoding="utf-8") as f:
     f.write("\n".join(seite))
+WACHE = waechter_stand()
 with open("_site/version.json", "w", encoding="utf-8") as f:
-    json.dump({"v": BAU, "p": (preise or {}).get("stand", ""), **waechter_stand()}, f)
+    json.dump({"v": BAU, "p": (preise or {}).get("stand", ""), **WACHE}, f)
 with open("_site/stand.json", "w", encoding="utf-8") as f:
     json.dump(stand, f)
 
@@ -2081,11 +2089,12 @@ for angebote in gruppen.values():
 
 # --- Reiter Markt: Trends und Termine ---
 if os.path.exists("_site/markt.html"):
-    daten = json.dumps(markt.baue(preise, abruf, SEITE, kalender_text, falten),
-                       separators=(",", ":")).replace("<", chr(92) + "u003c")
+    markt_daten = markt.baue(preise, abruf, SEITE, kalender_text, falten)
+    daten = json.dumps(markt_daten, separators=(",", ":")).replace("<", chr(92) + "u003c")
+    billig = None
     if preise:
         try:
-            guenstig.baue(preise, abruf, SEITE, suche_guenstig if TEMPO else None, TEMPO,
+            billig = guenstig.baue(preise, abruf, SEITE, suche_guenstig if TEMPO else None, TEMPO,
                           *VERGLEICH)
         except Exception as fehler:
             print("Günstig übersprungen:", repr(fehler)[:200])
@@ -2093,3 +2102,62 @@ if os.path.exists("_site/markt.html"):
         inhalt = f.read()
     with open("_site/markt.html", "w", encoding="utf-8") as f:
         f.write(inhalt.replace("</head>", f"<script>window.MARKT={daten};window.BAUNR={BAU}</script></head>", 1))
+
+# --- Startseite Heute ---
+def heute_daten():
+    """Beste Deals, neue Angebote, Auktionen, Preissprünge und Termine auf einen Blick"""
+    trend = {p[0]: p[2] / 100 for p in (preise or {"p": []})["p"]}
+    deals, neue, bald, jetzt_s = {}, [], [], datetime.now(timezone.utc)
+    zeit = lambda d: datetime.fromisoformat(d.replace("Z", "+00:00"))
+    for name, angebote in gruppen.items():
+        frisch = []
+        for a in angebote.values():
+            if any(re.search(m, a["title"], re.IGNORECASE) for m in AUSBLENDEN):
+                continue
+            auktion, porto = "AUCTION" in a.get("buyingOptions", []), versand(a)
+            preis = (a.get("currentBidPrice") if auktion else None) or a.get("price") or {}
+            if preis.get("currency", "EUR") != "EUR" or not preis.get("value"):
+                continue
+            summe = float(preis["value"]) + (porto or 0)
+            eintrag = {"n": a["title"], "g": round(summe, 2), "u": a.get("itemWebUrl", ""),
+                       "f": (a.get("image") or {}).get("imageUrl", "")}
+            if porto is not None and cm_vergleich(a, summe, auktion, porto)[3]:
+                p = cm_produkt(a.get("_richtig") or a["title"], CM_NAMEN)
+                deals[eintrag["u"]] = {**eintrag, "c": p[2] / 100, "s": "✏️ Tippfehler" if a.get("_fehler") else name}
+            if name == TIPP_NAME:
+                continue
+            if a.get("itemCreationDate") and jetzt_s - zeit(a["itemCreationDate"]) < timedelta(hours=24):
+                frisch.append(summe)
+            if auktion and a.get("itemEndDate") and timedelta(0) < zeit(a["itemEndDate"]) - jetzt_s < timedelta(hours=24):
+                bald.append({**eintrag, "e": a["itemEndDate"], "b": a.get("bidCount")})
+        if frisch:
+            neue.append({"n": name, "z": len(frisch), "g": round(min(frisch), 2)})
+    worte = {"booster": "Booster", "bundle": "Boosterbundle", "ttb": "Top-Trainer-Box", "d18": "18er Display",
+             "d36": "36er Display", "blister": "Blister", "mini": "Mini-Tin", "tin": "Tin-Box",
+             "koll": "Kollektion", "upc": "Ultra-Premium"}
+    for x in (billig["sets"] + billig["extra"] if billig else []):
+        c = trend.get(x["nr"])
+        if c and not x.get("w") and gemeinsam.ist_deal(x["g"], c) and x["g"] / c >= 0.4:
+            deals.setdefault(x["u"], {"n": x["n"], "g": x["g"], "u": x["u"], "f": x["f"], "c": c, "s": worte.get(x["k"], "")})
+    m = markt_daten
+    sprung = lambda l: [{"n": m["p"][str(n)]["n"], "a": m["p"][str(n)]["a"], "c": m["p"][str(n)]["c"] / 100, "p": w}
+                        for n, w in l[:2] if str(n) in m["p"]]
+    woche = m["trends"].get("7") or {"auf": [], "ab": []}
+    return {"deals": sorted(deals.values(), key=lambda x: x["g"] - x["c"])[:4],
+            "neu": sorted(neue, key=lambda x: -x["z"]), "ende": sorted(bald, key=lambda x: x["e"])[:8],
+            "auf": sprung(woche["auf"]), "ab": sprung(woche["ab"]),
+            "termine": [{k: x[k] for k in "tfn"} for x in m["termine"] if not x["o"]][:4], "zeit": BAU, **WACHE}
+
+
+if os.path.exists("_site/heute.html"):
+    try:
+        daten = heute_daten()
+        print("Startseite:", {k: len(w) if isinstance(w, list) else w for k, w in daten.items() if k != "zeit"})
+    except Exception as fehler:  # die Startseite darf den Rest nie aufhalten
+        print("Startseite ohne Daten:", repr(fehler)[:200])
+        daten = {}
+    daten = json.dumps(daten, ensure_ascii=False, separators=(",", ":")).replace("<", chr(92) + "u003c")
+    with open("_site/heute.html", encoding="utf-8") as f:
+        inhalt = f.read()
+    with open("_site/heute.html", "w", encoding="utf-8") as f:
+        f.write(inhalt.replace("</head>", f"<script>window.HEUTE={daten};window.BAUNR={BAU}</script></head>", 1))
