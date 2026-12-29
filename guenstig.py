@@ -159,7 +159,9 @@ def neu_suchen(preise, arten, suche):
             continue
         if fund not in beste or summe[0] < beste[fund]["g"]:
             beste[fund] = {**kurz(a, summe), "nr": nr, "k": fund[0], "n": produktinfo.deutsch(fund[1]),
-                           "b": {"d18": 18, "d36": 36}.get(fund[0]) or ARTEN[fund[0]][2]}
+                           "b": {"d18": 18, "d36": 36}.get(fund[0]) or ARTEN[fund[0]][2],
+                           # w: Variante steht nicht im Titel, das Foto zeigt vielleicht eine andere
+                           **({"w": 1} if len(ids[fund]) > 1 and not wahl else {})}
     print("Günstig:", zahl, "Abfragen,", len(angebote), "Angebote,", len(beste), "sichere Treffer")
     return sorted(beste.values(), key=lambda x: x["g"])
 
@@ -209,6 +211,8 @@ def baue(preise, abruf, seite, suche, minuten, zeilen, treffer, zeit):
     for x in alt["sets"] + extra:  # Original-Produktbild, wenn es genau dieses Produkt zeigt
         b = bilder.LETZTE.get(x["nr"])
         x["o"] = bilder.kennung(b) if b and not (len(b) > 2 and b[2]) else 0
+    print("eBay-Fotos statt englischem Bild möglich:",
+          len({x["nr"] for x in alt["sets"] + extra if x["f"] and not x.get("w") and str(x["o"])[0] != "d"}))
     daten = {"f": 1, "zeit": alt["zeit"], "sets": alt["sets"],
              "extra": extra, "jetzt": zeit or int(time.time()),
              "k": REIHENFOLGE}
