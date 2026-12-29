@@ -1454,10 +1454,11 @@ def farbig(css):
 
 MENUE_CSS = FARBWERTE + """
 .kopf{display:flex;gap:6px;margin-bottom:16px}
-.kopf .tabs{display:flex;flex:1;min-width:0;gap:2px;margin:0;padding:4px}
-.kopf .tabs a{flex:1 1 auto;padding:0 3px;font-size:13px}
-.kopf .tabs a[data-n=Heute]{flex:0 0 36px}
-@media(max-width:374px){.kopf .tabs{overflow-x:auto;scrollbar-width:none}.kopf .tabs a{padding:0 7px}}
+.kopf .tabs{display:flex;flex:1;min-width:0;gap:0;margin:0;padding:4px}
+.kopf .tabs a{flex:1 1 auto;padding:0 3px;font-size:13px;letter-spacing:-.1px}
+.kopf .tabs a.an{font-weight:700}
+.kopf .tabs a[data-n=Heute]{flex:0 0 33px;padding:0}
+@media(max-width:384px){.kopf .tabs{overflow-x:auto;scrollbar-width:none}.kopf .tabs a{padding:0 7px}}
 #mn{flex:none;display:grid;place-items:center;width:46px;margin:0;padding:0;
 border:1px solid var(--dli);border-radius:16px;background:var(--dka);color:var(--dgt)}
 .un .plus{color:#7fd6a8!important}
