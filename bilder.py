@@ -57,14 +57,14 @@ def kennung(eintrag):
     return f"d{eintrag[0] or ''}" if len(eintrag) > 3 else eintrag[0]
 
 
-def deutsche(bilder, arten, ordner="produktbilder"):
+def deutsche(bilder, ordner="produktbilder"):
     """Offizielle deutsche Pressebilder: produktbilder/<Cardmarket-Nummer>.webp"""
     if not os.path.isdir(ordner):
         return
     shutil.copytree(ordner, "_site/" + ordner, dirs_exist_ok=True)
     for datei in os.listdir(ordner):
         n = datei.removesuffix(".webp")
-        if n.isdigit() and int(n) in arten:
+        if n.isdigit():
             alt = bilder.get(int(n)) or [0]
             bilder[int(n)] = [0 if len(alt) > 2 else alt[0], alt[1] if len(alt) > 1 else "", 0, 1]
 
@@ -95,7 +95,7 @@ def lade(preise, arten, abruf, seite, pause=0.3):
         g = gross.get(namen[n].replace(" (18 Boosters)", ""))
         if k == "d18" and n not in bilder and g in bilder:
             bilder[n] = [bilder[g][0], "", 1]
-    deutsche(bilder, arten)
+    deutsche(bilder)
     LETZTE.clear()
     LETZTE.update(bilder)
     print("Deutsche Bilder:", sum(len(b) > 3 for b in bilder.values()))

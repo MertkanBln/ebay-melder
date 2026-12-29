@@ -313,7 +313,7 @@ async function guenstig(hoch){
   }
 }
 function oeffneNr(x,knopf){
-  oeffne([x.nr,x.n,0,Math.round(x.g*100),'',x.b],knopf,ARTNAME[x.k]);
+  oeffne([x.nr,x.n,0,Math.round(x.g*100),'',x.b,'','',x.o],knopf,ARTNAME[x.k]);
 }
 function zeigProdukt(nr,sp){
   const p=M.p[nr], box=$('di');
@@ -461,7 +461,7 @@ async function oeffne(p,knopf,artname){
   }
   // ohne Verbindung wenigstens Name und Preis zeigen
   const da=!!M.p[nr];
-  if(!da) M.p[nr]={n:p[1],a:artname||K.a[p[2]],c:artname?0:p[3],k:[],i:[],b:p[5],e:''};
+  if(!da) M.p[nr]={n:p[1],a:artname||K.a[p[2]],c:artname?0:p[3],k:[],i:[],b:p[5],e:'',f:p[8]?[+String(p[8]).replace('d','')||0,'',0,String(p[8])[0]=='d'?1:0]:0};
   zeigProdukt(nr,'30');
   if(!da) delete M.p[nr];
 }

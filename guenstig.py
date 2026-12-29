@@ -174,7 +174,7 @@ def aus_amazon(zeilen, treffer):
         t = treffer.get(x["asin"])
         k = {frozenset({"tin"}): "tin", frozenset({"mini"}): "mini", frozenset({"blister"}): "blister",
              frozenset({"upc"}): "upc", frozenset({"super"}): "upc"}.get(frozenset(x["arten"]))
-        if k is None and not x["arten"] - {"figur", "ordner", "poster", "sticker"}:
+        if k is None and not x["arten"] - {"figur", "ordner", "poster", "sticker", "deck"}:
             k = "koll"
         if not t or not k or x["asin"] not in AMAZON:
             continue
