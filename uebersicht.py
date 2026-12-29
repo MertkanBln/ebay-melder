@@ -1,4 +1,4 @@
-import ast, base64, html, json, os, re, shutil, time
+import ast, base64, html, json, os, re, time
 import urllib.error, urllib.parse, urllib.request
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
@@ -17,6 +17,36 @@ def lade_wert(name, sonst=None):
                 if getattr(k.targets[0], "id", "") == name:
                     return ast.literal_eval(k.value)
     return sonst
+
+
+SUCHEN = lade_wert("SUCHEN", {})
+
+
+def lade_produkte():
+    """Liest produkte.txt: Name | Suchwörter | Cardmarket-Link"""
+    liste, schon = [], set()
+    try:
+        with open("produkte.txt", encoding="utf-8-sig") as f:
+            zeilen = f.read().splitlines()
+    except (OSError, UnicodeDecodeError):
+        zeilen = []
+    for zeile in zeilen:
+        teile = [t.strip() for t in zeile.split("|")]
+        if not teile[0] or teile[0].startswith("#"):
+            continue
+        teile += [""] * 3
+        link = next((t for t in teile[1:] if t.startswith("https://")), "")
+        begriff = teile[1] if not teile[1].startswith("https://") else ""
+        begriff = begriff or teile[0]
+        if "(" not in begriff:
+            begriff = re.sub(r"pok[eé]mon", "(Pokemon,Pokémon)", begriff,
+                             flags=re.IGNORECASE)
+        if begriff[:100] not in schon:
+            schon.add(begriff[:100])
+            liste.append((teile[0], begriff[:100], link))
+    if not liste:
+        liste = [(n, b, "") for n, b in SUCHEN.items()]
+    return liste[:12]
 
 
 def hole_token():
@@ -43,8 +73,12 @@ KOPF = {
 BASIS = "https://api.ebay.com/buy/browse/v1/item_summary/search?"
 
 gruppen = {}
-for name, begriff in lade_wert("SUCHEN").items():
-    gruppe = gruppen.setdefault(name.replace("Knockout", "Knock Out"), {})
+cardmarket = {}
+for name, begriff, link in lade_produkte():
+    name = name.replace("Knockout", "Knock Out")
+    if link or name not in cardmarket:
+        cardmarket[name] = link
+    gruppe = gruppen.setdefault(name, {})
     for start in range(0, 1000, 200):
         werte = urllib.parse.urlencode({
             "q": begriff, "sort": "newlyListed", "limit": 200, "offset": start,
@@ -59,7 +93,7 @@ for name, begriff in lade_wert("SUCHEN").items():
 # --- Nicht mehr online: gespeichert werden nur Artikelnummer, Produkt, Datum ---
 SEITE = "https://mertkanbln.github.io/ebay-melder/"
 ARTIKEL = "https://api.ebay.com/buy/browse/v1/item/"
-MAX_PRUEFEN = 60
+MAX_PRUEFEN = 40
 TAGE = 90
 
 
@@ -99,7 +133,8 @@ for name, angebote in gruppen.items():
         aktuell.setdefault(nummer(artikel_id), [artikel_id, name])
 
 weg = {n: w for n, w in stand["weg"].items() if n not in aktuell}
-fehlend = [(n, w) for n, w in stand["online"].items() if n not in aktuell]
+fehlend = [(n, w) for n, w in stand["online"].items()
+           if n not in aktuell and w[1] in gruppen]
 spaeter = fehlend[MAX_PRUEFEN:]
 noch_da = []
 for n, (artikel_id, name) in fehlend[:MAX_PRUEFEN]:
@@ -110,7 +145,8 @@ for n, (artikel_id, name) in fehlend[:MAX_PRUEFEN]:
 
 grenze = (heute - timedelta(days=TAGE)).isoformat()
 weg = {n: w for n, w in weg.items() if w[1] >= grenze}
-stand = {"online": {**dict(spaeter), **dict(noch_da), **aktuell}, "weg": weg}
+stand = {"online": {**dict(spaeter), **dict(noch_da), **aktuell}, "weg": weg,
+         "zeit": int(time.time())}
 
 CSS = """
 :root{color-scheme:dark}
@@ -123,7 +159,19 @@ border-radius:12px;color:#c9d0e0;font-size:17px;font-weight:600;
 text-decoration:none}
 .tabs a.an{background:#ffcb05;color:#111;font-weight:800}
 h1{margin:0;font-size:28px}
-.stand{color:#8b93a7;margin:4px 0 14px}
+.stand{color:#8b93a7;margin:4px 0 14px;display:flex;align-items:center;
+justify-content:space-between;gap:8px}
+.stand a{color:#ffcb05;border:1px solid #ffcb05;border-radius:99px;
+padding:9px 14px;font-size:14px;font-weight:700;text-decoration:none;
+white-space:nowrap}
+.alarm{background:#5a1d1d;color:#fff;border-radius:12px;padding:12px 14px;
+margin-bottom:10px;font-size:15px}
+.cm{display:flex;gap:8px;margin:-4px 0 12px}
+.cm a{flex:1;display:flex;align-items:center;justify-content:center;
+min-height:44px;border-radius:12px;background:#1c3f9e;color:#fff;
+font-size:15px;font-weight:600;text-decoration:none}
+.best{position:absolute;top:8px;left:8px;z-index:1;background:#ffcb05;color:#111;
+font-size:11px;font-weight:800;padding:5px 8px;border-radius:99px}
 input,select{width:100%;box-sizing:border-box;padding:12px;margin-bottom:8px;
 border-radius:12px;border:1px solid #2a3040;background:#171b25;color:#eef;
 font-size:16px}
@@ -401,7 +449,7 @@ def versand(a):
     return min(kosten) if kosten else None
 
 
-def karte(a):
+def karte(a, bestes=False):
     auktion = "AUCTION" in a.get("buyingOptions", [])
     preis = a.get("currentBidPrice") if auktion else None
     preis = preis or a.get("price") or {}
@@ -438,6 +486,7 @@ def karte(a):
         f" data-l='{zone}' data-u='{int(weg_damit)}' data-d='{datum}'",
         f" data-id='{html.escape(nummer(a['itemId']))}' data-e='{ende}'>",
         "<button class='hz' aria-label='Merken'>♡</button>",
+        "<span class='best'>🏆 Günstigstes</span>" if bestes else "",
         f"<a href='{link}'>",
         f"<img loading='lazy' src='{bild}' alt=''>",
         f"<div><div class='t'>{titel}</div>",
@@ -456,20 +505,83 @@ def karte(a):
 
 
 jetzt = datetime.now(ZoneInfo("Europe/Berlin")).strftime("%d.%m.%Y %H:%M")
-# Reiter nur zeigen, wenn die Amazon-Liste vorhanden ist
-AMAZON = os.path.exists("amazon.html")
-TABS = (
-    "<div class='tabs'><a class='an' href='./' aria-current='page'>eBay</a>"
-    "<a href='amazon.html'>Amazon</a></div>"
-) if AMAZON else ""
+# Reiter: nur für Seiten, die es im Repository gibt
+REITER = [("./", "eBay", None), ("amazon.html", "Amazon", "amazon.html"),
+          ("paypal.html", "PayPal", "paypal.html")]
+REITER = [t for t in REITER if t[2] is None or os.path.exists(t[2])]
+
+
+def reiter(aktiv):
+    if len(REITER) < 2:
+        return ""
+    links = "".join(
+        f"<a href='{ziel}'" + (" class='an' aria-current='page'" if ziel == aktiv
+                               else "") + f">{text}</a>"
+        for ziel, text, _ in REITER
+    )
+    return (f"<div class='tabs' style='grid-template-columns:repeat({len(REITER)},"
+            f"1fr)'>{links}</div>")
+
+
+def push_status():
+    """Zeigt auf der Seite, wann die Push-Suche zuletzt lief"""
+    try:
+        with open("gesehen.json") as f:
+            lauf = json.load(f).get("lauf")
+    except (OSError, ValueError, AttributeError):
+        lauf = None
+    if not lauf:
+        return ""
+    zeit = datetime.fromtimestamp(lauf, ZoneInfo("Europe/Berlin"))
+    if time.time() - lauf > 12 * 3600:
+        return (f"<div class='alarm'>⚠️ Push-Suche läuft seit "
+                f"{zeit:%d.%m., %H:%M} Uhr nicht mehr</div>")
+    return ""
+
+
+def guenstigstes(angebote):
+    """Günstigster Sofort-Kauf aus der EU mit bekanntem Versand"""
+    werte = []
+    for a in angebote.values():
+        porto = versand(a)
+        land = (a.get("itemLocation") or {}).get("country", "")
+        if ("AUCTION" in a.get("buyingOptions", []) or porto is None
+                or land not in EU or not a.get("price")
+                or any(re.search(m, a["title"], re.IGNORECASE) for m in AUSBLENDEN)):
+            continue
+        werte.append((float(a["price"]["value"]) + porto, a["itemId"]))
+    return min(werte)[1] if len(werte) > 1 else None
+
+
+def cardmarket_knoepfe(name):
+    link = cardmarket.get(name, "").split("?")[0]
+    if "cardmarket.com/" not in link:
+        wort = re.sub(r"pok[eé]mon", "", name, flags=re.IGNORECASE)
+        wort = wort.replace("Kollektion", "Collection").split("/")[-1].strip()
+        ziel = ("https://www.cardmarket.com/de/Pokemon/Products/Search?searchString="
+                + urllib.parse.quote_plus(wort))
+        return (f"<div class='cm'><a href='{html.escape(ziel)}' target='_blank' "
+                "rel='noopener'>🔎 Auf Cardmarket suchen</a></div>")
+    link = html.escape(link)
+    return (
+        f"<div class='cm'><a href='{link}?sellerCountry=7&amp;language=3' "
+        "target='_blank' rel='noopener'>Cardmarket 🇩🇪</a>"
+        f"<a href='{link}?language=3' target='_blank' rel='noopener'>"
+        "Cardmarket 🌍</a></div>"
+    )
+
+
 seite = [
     "<!doctype html><html lang='de'><meta charset='utf-8'>",
     "<meta name='robots' content='noindex'>",
     "<meta name='viewport' content='width=device-width, initial-scale=1'>",
     f"<title>Meine Angebote</title><style>{CSS}</style>",
-    TABS,
+    reiter("./"),
     "<h1>⚡ Meine Angebote</h1>",
-    f"<div class='stand'>Stand: {jetzt}</div>",
+    f"<div class='stand'><span>Stand: {jetzt}</span>",
+    "<a href='https://github.com/MertkanBln/ebay-melder/edit/main/produkte.txt' "
+    "target='_blank' rel='noopener'>＋ Produkt</a></div>",
+    push_status(),
     "<input id='q' placeholder='Suchen…'>",
     "<select id='s'>",
     "<option value='neu'>Neueste zuerst</option>",
@@ -518,8 +630,10 @@ seite.append("</details>")
 for i, (name, angebote) in enumerate(gruppen.items()):
     seite.append(f"<section data-g='{i}'>")
     seite.append(f"<h2>{html.escape(name)} · <b>{len(angebote)}</b></h2>")
+    seite.append(cardmarket_knoepfe(name))
     seite.append("<div class='gitter'>")
-    seite += [karte(a) for a in angebote.values()]
+    bestes = guenstigstes(angebote)
+    seite += [karte(a, a["itemId"] == bestes) for a in angebote.values()]
     seite.append("</div></section>")
 ZEITEN = [
     (5, "5 Minuten"), (10, "10 Minuten"), (15, "15 Minuten"),
@@ -554,8 +668,14 @@ seite.append(
 seite.append(f"<script>{JS}</script>")
 
 os.makedirs("_site", exist_ok=True)
-if AMAZON:
-    shutil.copy("amazon.html", "_site/amazon.html")
+for ziel, _, datei in REITER:
+    if datei:
+        with open(datei, encoding="utf-8") as f:
+            inhalt = f.read()
+        inhalt = re.sub(r'<div class="tabs">.*?</div>', lambda _: reiter(ziel),
+                        inhalt, count=1, flags=re.DOTALL)
+        with open("_site/" + datei, "w", encoding="utf-8") as f:
+            f.write(inhalt)
 with open("_site/index.html", "w", encoding="utf-8") as f:
     f.write("\n".join(seite))
 with open("_site/stand.json", "w", encoding="utf-8") as f:

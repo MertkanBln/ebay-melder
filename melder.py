@@ -2,13 +2,16 @@ import base64
 import json
 import os
 import re
+import sys
 import time
+import traceback
 import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
+# Nur Ersatz, falls produkte.txt fehlt. Neue Produkte bitte dort eintragen.
 SUCHEN = {
     "Knock Out Kollektion": "(Pokemon,Pokémon) Knock Out (Kollektion,Collection)",
     "Knockout Kollektion": "(Pokemon,Pokémon) Knockout (Kollektion,Collection)",
@@ -34,10 +37,44 @@ VORLAUF = 12 * 3600  # so viele Sekunden vorher wird der Wecker gestellt
 PRUEF_ABSTAND = 50 * 60  # Auktionen nur etwa einmal pro Stunde abfragen
 
 
-def abruf(url, daten=None, kopf=None):
-    anfrage = urllib.request.Request(url, data=daten, headers=kopf or {})
-    with urllib.request.urlopen(anfrage, timeout=30) as antwort:
-        return json.load(antwort)
+def abruf(url, daten=None, kopf=None, versuche=1):
+    for nummer in range(1, versuche + 1):
+        try:
+            anfrage = urllib.request.Request(url, data=daten, headers=kopf or {})
+            with urllib.request.urlopen(anfrage, timeout=30) as antwort:
+                return json.load(antwort)
+        except OSError as fehler:
+            code = getattr(fehler, "code", 500)
+            if nummer == versuche or (code < 500 and code != 429):
+                raise
+            time.sleep(10 * nummer)
+
+
+def lade_produkte():
+    """Liest produkte.txt: Name | Suchwörter | Cardmarket-Link"""
+    liste, schon = [], set()
+    try:
+        with open("produkte.txt", encoding="utf-8-sig") as f:
+            zeilen = f.read().splitlines()
+    except (OSError, UnicodeDecodeError):
+        zeilen = []
+    for zeile in zeilen:
+        teile = [t.strip() for t in zeile.split("|")]
+        if not teile[0] or teile[0].startswith("#"):
+            continue
+        teile += [""] * 3
+        link = next((t for t in teile[1:] if t.startswith("https://")), "")
+        begriff = teile[1] if not teile[1].startswith("https://") else ""
+        begriff = begriff or teile[0]
+        if "(" not in begriff:
+            begriff = re.sub(r"pok[eé]mon", "(Pokemon,Pokémon)", begriff,
+                             flags=re.IGNORECASE)
+        if begriff[:100] not in schon:
+            schon.add(begriff[:100])
+            liste.append((teile[0], begriff[:100], link))
+    if not liste:
+        liste = [(n, b, "") for n, b in SUCHEN.items()]
+    return liste[:12]
 
 
 def hole_token():
@@ -51,7 +88,7 @@ def hole_token():
         "scope": "https://api.ebay.com/oauth/api_scope",
     }).encode()
     url = "https://api.ebay.com/identity/v1/oauth2/token"
-    return abruf(url, daten, kopf)["access_token"]
+    return abruf(url, daten, kopf, versuche=3)["access_token"]
 
 
 def suche(token, begriff, sortierung="newlyListed", arten="FIXED_PRICE|AUCTION"):
@@ -64,16 +101,18 @@ def suche(token, begriff, sortierung="newlyListed", arten="FIXED_PRICE|AUCTION")
     kopf = {
         "Authorization": "Bearer " + token,
         "X-EBAY-C-MARKETPLACE-ID": "EBAY_DE",
+        # allgemeine Berliner Postleitzahl, damit eBay den Versand berechnet
+        "X-EBAY-C-ENDUSERCTX": "contextualLocation=country%3DDE%2Czip%3D10115",
     }
     url = "https://api.ebay.com/buy/browse/v1/item_summary/search?" + werte
-    return abruf(url, kopf=kopf).get("itemSummaries", [])
+    return abruf(url, kopf=kopf, versuche=3).get("itemSummaries", [])
 
 
 def unpassend(titel):
     return any(re.search(m, titel, re.IGNORECASE) for m in AUSBLENDEN)
 
 
-def push(titel, text, link=None, wann=None):
+def push(titel, text, link=None, wann=None, bild=None):
     nachricht = {
         "topic": os.environ["NTFY_TOPIC"].strip(),
         "title": titel,
@@ -81,10 +120,92 @@ def push(titel, text, link=None, wann=None):
     }
     if link:
         nachricht["click"] = link
+    if bild:
+        nachricht["attach"] = bild
+        nachricht["filename"] = "bild.jpg"
     if wann:  # ntfy stellt die Nachricht erst zu dieser Zeit zu
         nachricht["delay"] = str(int(wann))
     abruf("https://ntfy.sh/", json.dumps(nachricht).encode(),
           {"Content-Type": "application/json"})
+
+
+LAENDER = {
+    "DE": "Deutschland", "AT": "Österreich", "FR": "Frankreich",
+    "IT": "Italien", "ES": "Spanien", "NL": "Niederlande", "BE": "Belgien",
+    "PL": "Polen", "GB": "Großbritannien", "US": "USA", "CH": "Schweiz",
+    "JP": "Japan", "CN": "China",
+}
+
+
+def geld(wert):
+    return f"{wert:.2f}".replace(".", ",") + " €"
+
+
+def beschreibe(name, a):
+    """Titel und Text der Nachricht für ein neues Angebot"""
+    auktion = "AUCTION" in a.get("buyingOptions", [])
+    preis = (a.get("currentBidPrice") if auktion else None) or a.get("price") or {}
+    wert = float(preis.get("value", 0))
+    kosten = [float(o["shippingCost"]["value"])
+              for o in a.get("shippingOptions") or []
+              if (o.get("shippingCost") or {}).get("value") is not None]
+    if kosten:
+        porto = min(kosten)
+        titel = f"{name}: {geld(wert + porto)} gesamt"
+        zeile = f"{geld(wert)} + {geld(porto)} Versand" if porto else "Versand gratis"
+    else:
+        titel = f"{name}: {geld(wert)}"
+        zeile = "Versand: siehe eBay"
+    land = (a.get("itemLocation") or {}).get("country", "")
+    art = "Sofort-Kauf"
+    if auktion:
+        art = "Auktion"
+        if a.get("itemEndDate"):
+            ende = datetime.fromisoformat(a["itemEndDate"].replace("Z", "+00:00"))
+            ende = ende.astimezone(ZoneInfo("Europe/Berlin"))
+            art += ende.strftime(" bis %d.%m., %H:%M Uhr")
+    text = f"{a['title']}\n{zeile}\n{art}"
+    if land:
+        text += f"\n📍 {LAENDER.get(land, land)}"
+    return titel, text
+
+
+STOERUNG = "⚠️ Melder-Störung"
+
+
+def alarm(text):
+    """Meldet eine Störung, aber höchstens etwa alle 12 Stunden"""
+    try:
+        thema = os.environ["NTFY_TOPIC"].strip()
+        url = f"https://ntfy.sh/{thema}/json?poll=1&since=12h"
+        with urllib.request.urlopen(url, timeout=30) as antwort:
+            for zeile in antwort.read().decode().splitlines():
+                if zeile and json.loads(zeile).get("title") == STOERUNG:
+                    return
+        push(STOERUNG, text,
+             "https://github.com/MertkanBln/ebay-melder/actions")
+    except Exception as fehler:
+        print("Alarm nicht gesendet:", fehler)
+
+
+def bei_absturz(art, fehler, spur):
+    traceback.print_exception(art, fehler, spur)
+    alarm(f"Die eBay-Suche ist fehlgeschlagen ({art.__name__}: {fehler}). "
+          "Bis das behoben ist, kommen keine neuen Angebote.")
+
+
+sys.excepthook = bei_absturz
+
+
+def pruefe_seite():
+    """Einmal pro Stunde: Wird die Webseite noch neu gebaut?"""
+    url = f"https://mertkanbln.github.io/ebay-melder/stand.json?t={int(time.time())}"
+    try:
+        zeit = abruf(url).get("zeit")
+    except (OSError, ValueError):
+        return
+    if zeit and time.time() - zeit > 12 * 3600:
+        alarm("Deine Webseite wurde seit über 12 Stunden nicht aktualisiert.")
 
 
 def lade_minuten():
@@ -104,7 +225,7 @@ def stelle_wecker(token, stand, minuten):
         return 0
     gestellt = stand.setdefault("wecker", [])
     anzahl = 0
-    for name, begriff in SUCHEN.items():
+    for name, begriff, _ in PRODUKTE:
         for a in suche(token, begriff, "endingSoonest", "AUCTION"):
             if (a["itemId"] in gestellt or not a.get("itemEndDate")
                     or unpassend(a["title"])):
@@ -134,6 +255,7 @@ def stelle_wecker(token, stand, minuten):
     return anzahl
 
 
+PRODUKTE = lade_produkte()
 stand = {"ids": [], "suchen": []}
 if os.path.exists(DATEI):
     with open(DATEI) as f:
@@ -145,7 +267,7 @@ gesehen = set(stand["ids"])
 meldungen = []
 start = []
 
-for name, begriff in SUCHEN.items():
+for name, begriff, _ in PRODUKTE:
     treffer = suche(token, begriff)
     neue_suche = begriff not in stand["suchen"]
     if neue_suche:
@@ -160,9 +282,9 @@ for name, begriff in SUCHEN.items():
 if start:
     push("Neue Suche aktiv", "\n".join(start))
 for name, a in meldungen[:10]:
-    preis = a.get("price") or a.get("currentBidPrice") or {}
-    text = f"{a['title']}\n{preis.get('value', '?')} {preis.get('currency', '')}"
-    push(f"Neu: {name}", text, a.get("itemWebUrl"))
+    titel, text = beschreibe(name, a)
+    bild = (a.get("image") or {}).get("imageUrl")
+    push(titel, text, a.get("itemWebUrl"), bild=bild)
 if len(meldungen) > 10:
     push("Noch mehr", f"{len(meldungen) - 10} weitere neue Angebote.")
 
@@ -174,7 +296,10 @@ if minuten:
     except OSError as fehler:
         print("Auktions-Wecker übersprungen:", fehler)
 
-stand["suchen"] = list(SUCHEN.values())
+if time.time() - stand.get("lauf", 0) > 3300:
+    pruefe_seite()
+    stand["lauf"] = int(time.time())
+stand["suchen"] = [begriff for _, begriff, _ in PRODUKTE]
 stand["ids"] = stand["ids"][-10000:]
 with open(DATEI, "w") as f:
     json.dump(stand, f)

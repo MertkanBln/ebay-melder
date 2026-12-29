@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>PayPal-Rechner</title>
+<style>
+:root{--bg:#081126;--card:#111d3b;--ink:#eef2ff;--mute:#a9b5d6;--blue:#2f6bea;--on:#fff;--line:#2c3c66;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:720px;margin:auto;padding:16px;padding-top:calc(16px + env(safe-area-inset-top,0px))}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;margin-bottom:16px;border-radius:16px;background:var(--card)}
+.tabs a{display:flex;align-items:center;justify-content:center;min-height:46px;border-radius:12px;color:#c9d0e0;font-size:17px;font-weight:600;text-decoration:none}
+.tabs a.an{background:#ffcb05;color:#111;font-weight:800}
+.r{max-width:420px;margin:auto}
+h1{font-size:1.15rem;margin:0 0 8px}
+.box{background:var(--card);border-radius:14px;padding:10px 12px}
+label{display:block;font-weight:600;margin-bottom:4px}
+.f{display:flex;align-items:center;border:2px solid var(--line);border-radius:12px;padding:0 12px;margin-bottom:8px}
+.f:focus-within{border-color:var(--blue)}
+input{flex:1;min-width:0;border:0;background:none;color:inherit;font:600 1.4rem system-ui,sans-serif;padding:5px 0;outline:0}
+.sum{display:flex;justify-content:space-between;color:var(--mute)}
+.out{background:var(--blue);color:var(--on);border-radius:14px;padding:10px;margin:8px 0;text-align:center}
+.f button{margin:0 0 0 8px;padding:4px 14px;border:2px solid #0a46c2}
+.out strong{display:block;font-size:2.2rem;line-height:1.25;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+button{font:600 1rem system-ui,sans-serif;background:#fff;color:#0a46c2;border:0;border-radius:99px;padding:5px 18px;margin-top:4px;cursor:pointer}
+p{color:var(--mute);font-size:.9rem}
+</style>
+</head>
+<body>
+<main>
+<div class="tabs"><a href="./">eBay</a><a href="amazon.html">Amazon</a><a class="an" href="paypal.html">PayPal</a></div>
+<div class="r">
+<h1>PayPal-Rechner</h1>
+<div class="box">
+<label for="a">Artikelpreis</label>
+<div class="f"><input id="a" inputmode="decimal" placeholder="50,00" enterkeyhint="done"><span>€</span><button class="ok" type="button">Fertig</button></div>
+<label for="v">Versand</label>
+<div class="f"><input id="v" inputmode="decimal" placeholder="7,69" enterkeyhint="done"><span>€</span><button class="ok" type="button">Fertig</button></div>
+<div class="sum"><span>Verkäufer soll erhalten</span><b id="z">0,00 €</b></div>
+</div>
+<div class="out" aria-live="polite">Diesen Betrag musst du senden
+<strong id="s">0,00 €</strong>
+<button id="c" type="button">Betrag kopieren</button>
+</div>
+<div class="sum"><span>davon PayPal-Gebühr</span><b id="g">0,00 €</b></div>
+<p>Für „Waren und Dienstleistungen“ (mit Käuferschutz), innerhalb Deutschlands in Euro: 2,49 % + 0,35 €. Stand Dezember 2026.</p>
+</div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const eur=c=>(c/100).toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';
+const cent=t=>{t=t.replace(/[€\s]/g,'');if(t.includes(','))t=t.replace(/\./g,'').replace(',','.');const n=Number(t);return n>0&&isFinite(n)?Math.round(n*100):0};
+const fee=s=>Math.round(s*249/10000)+35;
+let send=0;
+function calc(){
+  const z=cent($('a').value)+cent($('v').value);
+  send=0;
+  if(z){send=Math.floor((z+35)/0.9751)-2;while(send-fee(send)<z)send++}
+  $('z').textContent=eur(z);$('s').textContent=eur(send);$('g').textContent=eur(send?fee(send):0);
+  $('c').textContent='Betrag kopieren';
+}
+$('a').oninput=$('v').oninput=calc;
+const zu=()=>document.activeElement.blur();
+document.querySelectorAll('.ok').forEach(b=>b.onclick=zu);
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT')zu()});
+document.addEventListener('click',e=>{if(!e.target.closest('.f,label'))zu()});
+$('c').onclick=()=>{
+  const t=eur(send).replace(' €','');
+  const no=()=>$('c').textContent='Bitte selbst abtippen';
+  try{navigator.clipboard.writeText(t).then(()=>$('c').textContent='Kopiert',no)}catch(e){no()}
+};
+</script>
+</body>
+</html>

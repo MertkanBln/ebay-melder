@@ -1,0 +1,14 @@
+# Deine Suchen: eine Zeile pro Produkt, höchstens 12.
+# Am einfachsten nur den Namen schreiben, zum Beispiel:
+#   Pokemon 151 Top Trainer Box
+# Mit eigenen Suchwörtern und Cardmarket-Link (beides freiwillig):
+#   Name | Suchwörter | Cardmarket-Link
+# Klammern mit Komma heißen "eins davon": (Deutsch,German)
+# Gleicher Name in zwei Zeilen kommt auf der Seite in dieselbe Gruppe.
+# Zeilen mit # am Anfang werden nicht beachtet.
+
+Knock Out Kollektion | (Pokemon,Pokémon) Knock Out (Kollektion,Collection)
+Knock Out Kollektion | (Pokemon,Pokémon) Knockout (Kollektion,Collection)
+Liberlo/Cinderace Tin | (Cinderace,Liberlo) Tin | https://www.cardmarket.com/de/Pokemon/Products/Tins/Galar-Partners-Tin-Cinderace-V-Tin
+Gortrom/Rillaboom Tin | (Rillaboom,Gortrom) Tin | https://www.cardmarket.com/de/Pokemon/Products/Tins/Galar-Partners-Tin-Rillaboom-V-Tin
+Intelleon/Inteleon Tin | (Inteleon,Intelleon) Tin | https://www.cardmarket.com/de/Pokemon/Products/Tins/Galar-Partners-Tin-Inteleon-V-Tin
