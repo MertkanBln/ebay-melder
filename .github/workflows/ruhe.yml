@@ -1,0 +1,50 @@
+name: Nachtruhe
+
+on:
+  workflow_dispatch:
+    inputs:
+      stand:
+        type: choice
+        options: [an, aus]
+        required: true
+      zeit:
+        type: string
+        required: false
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  schalten:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          STAND: ${{ inputs.stand }}
+          ZEIT: ${{ inputs.zeit }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import os, re
+          text = open("ruhe.txt", encoding="utf-8").read() if os.path.exists("ruhe.txt") else ""
+          oben = [z for z in text.splitlines() if z.startswith("#")]
+          rest = " ".join(z for z in text.splitlines() if not z.startswith("#"))
+          zeit = re.search(r"\d{1,2}(:\d{2})?\s*-\s*\d{1,2}(:\d{2})?", rest)
+          neu = os.environ.get("ZEIT", "")
+          if re.fullmatch(r"([01]?\d|2[0-3])-([01]?\d|2[0-3])", neu):
+              zeit = re.match(".*", neu)
+          zeilen = oben + [zeit.group() if zeit else "4-11"]
+          if os.environ["STAND"] == "aus":
+              zeilen.append("aus")
+          open("ruhe.txt", "w", encoding="utf-8").write("\n".join(zeilen) + "\n")
+          PY
+          git config user.name "melder"
+          git config user.email "melder@users.noreply.github.com"
+          git add ruhe.txt
+          git diff --cached --quiet || git commit -m "Nachtruhe $STAND"
+          for i in 1 2 3 4 5; do
+            git pull --rebase && git push && break
+            sleep 3
+          done
+          gh workflow run uebersicht.yml
