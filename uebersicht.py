@@ -104,12 +104,8 @@ def ebay_rest():
 
 
 def waechter_an():
-    """Steht in waechter.txt die Adresse des Wächters bei Cloudflare?"""
-    try:
-        with open("waechter.txt", encoding="utf-8") as f:
-            return f.read().strip().startswith("https://")
-    except OSError:
-        return False
+    """Ist die Adresse des Wächters bei Cloudflare als Geheimnis WAECHTER_URL hinterlegt?"""
+    return bool(os.environ.get("WAECHTER_URL", "").strip())
 
 
 def tempo(rest, suchen):

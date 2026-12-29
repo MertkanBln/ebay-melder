@@ -37,6 +37,7 @@ jobs:
         env:
           EBAY_APP_ID: ${{ secrets.EBAY_APP_ID }}
           EBAY_CERT_ID: ${{ secrets.EBAY_CERT_ID }}
+          WAECHTER_URL: ${{ secrets.WAECHTER_URL }}
           FRISCH: ${{ inputs.frisch }}
       - uses: actions/upload-pages-artifact@v3
         if: steps.alter.outputs.bauen == 'ja'

@@ -397,12 +397,10 @@ def will_push(name, a):
 
 def lade_waechter():
     """(läuft, Nummern): Was hat der Wächter bei Cloudflare schon gemeldet?
-    Ohne waechter.txt oder ohne Lebenszeichen arbeitet der Melder wie immer allein."""
-    try:
-        with open("waechter.txt", encoding="utf-8") as f:
-            adresse = f.read().strip().rstrip("/")
-    except OSError:
-        return False, set()
+    Ohne Adresse (Geheimnis WAECHTER_URL) oder ohne Lebenszeichen arbeitet der Melder wie immer allein."""
+    adresse = os.environ.get("WAECHTER_URL", "").strip().rstrip("/")
+    if adresse and "://" not in adresse:
+        adresse = "https://" + adresse
     if not adresse.startswith("https://"):
         return False, set()
     try:
