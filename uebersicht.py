@@ -97,6 +97,9 @@ for name, begriff, link in lade_produkte():
         if start + 200 >= antwort.get("total", 0):
             break
 
+neue = [n for n in gruppen if n not in SUCHEN]
+gruppen = {n: gruppen[n] for n in neue[::-1] + [n for n in gruppen if n in SUCHEN]}
+
 # --- Nicht mehr online: gespeichert werden nur Artikelnummer, Produkt, Datum ---
 SEITE = "https://mertkanbln.github.io/ebay-melder/"
 ARTIKEL = "https://api.ebay.com/buy/browse/v1/item/"
@@ -154,6 +157,168 @@ grenze = (heute - timedelta(days=TAGE)).isoformat()
 weg = {n: w for n, w in weg.items() if w[1] >= grenze}
 stand = {"online": {**dict(spaeter), **dict(noch_da), **aktuell}, "weg": weg,
          "zeit": int(time.time())}
+
+# --- Cardmarket-Preise für die Sammlung (öffentliche Tagesdateien, nur Versiegeltes) ---
+CM = "https://downloads.s3.cardmarket.com/productCatalog/"
+SPIEGEL = "https://raw.githubusercontent.com/ZyzyThePizi/pokemon-price-data/main/prices/"
+
+
+def cent(wert):
+    return round(wert * 100) if wert else None
+
+
+def preise_original():
+    namen = abruf(CM + "productList/products_nonsingles_6.json")["products"]
+    guide = abruf(CM + "priceGuide/price_guide_6.json")
+    werte = {w["idProduct"]: w for w in guide["priceGuides"]}
+    liste = []
+    for p in namen:
+        w = werte.get(p["idProduct"], {})
+        liste.append([p["idProduct"], p["name"], cent(w.get("trend")), cent(w.get("low"))])
+    return guide["createdAt"][:10], liste
+
+
+def preise_spiegel():
+    """Dieselben Zahlen als Kopie, falls die Originaldatei nicht erreichbar ist"""
+    namen, guide = abruf(SPIEGEL + "products.json"), abruf(SPIEGEL + "latest.json")
+    werte = {w[0]: w for w in guide["rows"]}
+    liste = [[p[0], p[1], cent(werte.get(p[0], [0] * 3)[2]), cent(werte.get(p[0], [0] * 3)[1])]
+             for p in namen["rows"] if p[3] != 51]  # 51 = Einzelkarten
+    return guide["sourceCreatedAt"][:10], liste
+
+
+def hole_preise():
+    try:
+        alt = abruf(f"{SEITE}preise.json?t={int(time.time())}")
+        assert alt["p"] and alt["geholt"]
+    except Exception:
+        alt = None
+    if alt and time.time() - alt["geholt"] < 6 * 3600:
+        return alt  # höchstens viermal am Tag neu laden
+    for quelle in (preise_original, preise_spiegel):
+        try:
+            tag, liste = quelle()
+            liste = [p for p in liste if p[2]]
+            if len(liste) > 500:
+                return {"stand": tag, "geholt": int(time.time()), "p": liste}
+        except Exception as fehler:
+            print("Cardmarket-Preise:", quelle.__name__, repr(fehler)[:200])
+    return alt
+
+
+preise = hole_preise()
+
+
+# --- Welches Cardmarket-Produkt ist ein eBay-Angebot? Im Zweifel lieber keins ---
+SETS = {
+    "obsidian flammen": "obsidian flames", "entwicklungen in paldea": "paldea evolved",
+    "paradoxrift": "paradox rift", "paldeas schicksale": "paldean fates",
+    "gewalten der zeit": "temporal forces", "maskerade im zwielicht": "twilight masquerade",
+    "nebel der sagen": "shrouded fable", "stellarkrone": "stellar crown",
+    "stürmische funken": "surging sparks", "prismatische entwicklungen": "prismatic evolutions",
+    "reisegefährten": "journey together", "ewige rivalen": "destined rivals",
+    "schwarze blitze": "black bolt", "weiße flammen": "white flare",
+    "mega entwicklung": "mega evolution", "fatale flammen": "phantasmal flames",
+    "clash der rebellen": "rebel clash", "flammende finsternis": "darkness ablaze",
+    "farbenschock": "vivid voltage", "kampfstile": "battle styles",
+    "schaurige herrschaft": "chilling reign", "drachenwandel": "evolving skies",
+    "fusionsangriff": "fusion strike", "strahlende sterne": "brilliant stars",
+    "astralglanz": "astral radiance", "verlorener ursprung": "lost origin",
+    "silberne sturmwinde": "silver tempest", "welten im wandel": "cosmic eclipse",
+    "karmesin purpur": "scarlet violet", "schwert schild": "sword shield",
+    "sonne mond": "sun moon",
+}
+REIHEN = ("scarlet violet", "sword shield", "sun moon")
+FIGUREN = {"simsala": "alakazam", "baojian": "chien pao", "eisenhals": "iron jugulis",
+           "despotar": "tyranitar", "liberlo": "cinderace", "gortrom": "rillaboom",
+           "intelleon": "inteleon"}
+FUELL = set("""pokemon tcg karten sammelkarten sammelkartenspiel kartenspiel booster boosters
+boosterpacks packs pack display box boosterbox er 18 18er 36 36er 1 1x sv sv01 sv1 kp01 kp1 de deu deutsch
+deutsche deutsches german ger englisch english en eng neu new ovp sealed versiegelt original
+originalverpackt und and mit in the x top scarlet violet sword shield sun moon trainer elite etb ttb
+versand kostenlos blitzversand sofort lieferbar ungeöffnet inkl set serie series""".split())
+UNSICHER = re.compile(
+    r"\b([2-9]|[1-9]\d)\s?(x|×|stück|stk)\b|\bx\s?([2-9]|1\d)\b|\b(lot|konvolut|case|sammlung|"
+    r"auswahl|wählen|choose|leer\w*|empty|japan\w*|jp|korean\w*|korea|chines\w*|china|thai\w*|"
+    r"indones\w*|coin|münze|promo only|einzel\w*|beschädigt\w*|damaged|geöffnet\w*|opened|proxy|"
+    r"acryl\w*|schutz\w*|hülle\w*|halb\w*|half)\b", re.IGNORECASE)
+
+
+def wortform(text):
+    text = re.sub(r"[^a-z0-9äöüß]+", " ", text.lower().replace("é", "e"))
+    return f" {text.strip()} "
+
+
+CM_NAMEN = {wortform(p[1]).strip(): p for p in (preise or {"p": []})["p"]}
+
+
+def cm_produkt(titel):
+    if UNSICHER.search(titel):
+        return None
+    t = wortform(titel)
+    for deutsch, englisch in {**SETS, **FIGUREN}.items():
+        t = t.replace(f" {deutsch} ", f" {englisch} ")
+    t = t.replace(" karmesin und purpur ", " scarlet violet ").replace(" schwert und schild ", " sword shield ")
+    t = t.replace(" kollektion ", " collection ").replace(" knockout ", " knock out ")
+    if " knock out " in t and " collection " in t:
+        if re.search(r" 30( jahre| jahr|th| jubiläum) ", t):
+            return CM_NAMEN.get("30th celebration knock out collection")
+        treffer = [p for n, p in CM_NAMEN.items() if " knock out collection " in f" {n} "
+                   and "version" not in n and "coin" not in n
+                   and f" {n.split('collection ', 1)[-1]} " in t]
+        return treffer[0] if len(treffer) == 1 else None
+    for figur in ("cinderace", "rillaboom", "inteleon"):
+        if f" {figur} " in t and " tin " in t:
+            andere = [f for f in ("cinderace", "rillaboom", "inteleon") if f" {f} " in t]
+            ist_v = " v " in t or " galar partners " in t or " galar partner " in t
+            return CM_NAMEN.get(f"galar partners tin {figur} v tin") if ist_v and len(andere) == 1 else None
+    display = " display " in t or " booster box " in t or " boosterbox " in t
+    trainer = " trainer box " in t or " etb " in t or " ttb " in t
+    if display == trainer:  # keins von beiden oder beides zusammen
+        return None
+    ende = " booster box" if display else " elite trainer box"
+    funde = [n[:-len(ende)] for n in CM_NAMEN if n.endswith(ende) and f" {n[:-len(ende)]} " in t]
+    genau = [n for n in funde if n not in REIHEN]
+    if len(genau) > 1:
+        genau = [n for n in genau if not any(n != m and n in m for m in genau)]
+    if len(genau) == 1:
+        name = genau[0]
+    elif not genau and len(funde) == 1 and not set(t.split()) - FUELL:
+        name = funde[0]  # Grundset nur, wenn kein unbekanntes Wort im Titel steht
+    else:
+        return None
+    if trainer:
+        return CM_NAMEN.get(name + ende)
+    klein = re.search(r" (18|18er) ", t)
+    gross = re.search(r" (36|36er) ", t)
+    if bool(klein) == bool(gross):  # Größe steht nicht (eindeutig) im Titel
+        return None
+    return CM_NAMEN.get(name + ende + (" 18 boosters" if klein else ""))
+
+
+def cm_vergleich(a, gesamt, auktion, porto):
+    """Zeile für die Karte und Ersparnis in Prozent"""
+    p = cm_produkt(a["title"])
+    if not p:
+        return "", "", ""
+    wert = p[2] / 100
+    weniger = wert - gesamt
+    if not auktion and not 0.4 < gesamt / wert < 4:
+        return "", "", ""  # passt nicht zusammen, vermutlich etwas anderes
+    zeile = f"<div class='cv'>Cardmarket {in_euro(wert)}"
+    if porto is None:
+        return zeile + "</div>", "", in_euro(wert)
+    if auktion:
+        zusatz = (f"<b class='mi'>{in_euro(weniger)} darunter</b>" if weniger > 0
+                  else "<b>schon darüber</b>")
+    elif abs(weniger) < wert * 0.03:
+        zusatz = "<b>etwa gleich</b>"
+    elif weniger > 0:
+        zusatz = f"<b class='gu'>{in_euro(weniger)} günstiger</b>"
+    else:
+        zusatz = f"<b>{in_euro(-weniger)} teurer</b>"
+    return zeile + zusatz + "</div>", "" if auktion else f"{weniger / wert:.3f}", in_euro(wert)
+
 
 CSS = """
 :root{color-scheme:dark}
@@ -262,6 +427,11 @@ background:rgba(14,17,23,.8);font-size:20px;line-height:1}
 .mix .k[data-a='auktion']{border-color:#c8651f}
 .k .v{font-size:12px;line-height:1.45;color:#c9d0e0;padding:0;margin:-2px 0 8px}
 .k .v b{color:#fff;font-size:14px}
+.k .cv{margin:0 0 8px;padding:7px 8px;border-radius:9px;background:#0e1117;color:#a2abc0;font-size:12px;line-height:1.35}
+.cv b{display:block;margin-top:1px;color:#c9d0e0;font-size:13px}
+.cv .gu{color:#7fd6a8}
+.cv .mi{color:#ffcb05}
+.z .c{color:#a2abc0;font-size:12px;margin-top:2px}
 .k em{color:#ffb74d;font-style:normal}
 .a{font-size:11px;padding:3px 8px;border-radius:99px;background:#1f6f4a}
 .a.auktion{background:#a34a12}
@@ -361,6 +531,7 @@ function sortieren(){
     [...box.children].sort((x,y)=>{
       if(s.value=='neu') return y.dataset.d.localeCompare(x.dataset.d);
       if(s.value=='bald') return (x.dataset.e||'9').localeCompare(y.dataset.e||'9');
+      if(s.value=='cm') return (y.dataset.c||-9)-(x.dataset.c||-9);
       if(s.value=='billig') return x.dataset.p-y.dataset.p;
       return y.dataset.p-x.dataset.p;
     }).forEach(k=>box.appendChild(k));
@@ -520,9 +691,11 @@ function bald(){
     bild.src=k.querySelector('img').src; bild.alt=''; bild.loading='lazy';
     const g=neu('div','g',k.querySelector('.p').textContent);
     g.append(neu('small','',k.querySelector('.x').textContent.replace(/^🔨 /,'')));
+    const cp=k.dataset.cm;
     m.append(neu('div','r',min<1?'Gleich vorbei':min<60?'Noch '+min+' Min'
         :'Noch '+Math.floor(min/60)+' Std '+min%60+' Min'),
       neu('div','n',k.querySelector('.t').textContent),g);
+    if(cp) m.append(neu('div','c','Cardmarket '+cp));
     a.append(bild,m);
     const da=gewaehlt[k.dataset.id], b=neu('button',da?'an':'');
     b.innerHTML="<svg viewBox='0 0 24 24' width='22' height='22' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M6 9a6 6 0 0 1 12 0c0 6 2.5 7 2.5 7h-17S6 15 6 9M10 20a2.2 2.2 0 0 0 4 0'/></svg>";
@@ -837,11 +1010,13 @@ def karte(a, bestes=False):
         zusatz = "💬 Preisvorschlag"
     else:
         zusatz = "Festpreis"
+    cm_zeile, gespart, cm_preis = cm_vergleich(a, gesamt, auktion, porto)
     weg_damit = any(re.search(m, a["title"], re.IGNORECASE) for m in AUSBLENDEN)
     return "".join([
         f"<div class='k' data-t='{titel.lower()}'",
         f" data-a='{art}' data-p='{gesamt:.2f}' data-s='{sprache(a['title'])}'",
         f" data-l='{zone}' data-u='{int(weg_damit)}' data-d='{datum}'",
+        f" data-c='{gespart}' data-cm='{cm_preis}'",
         f" data-id='{html.escape(nummer(a['itemId']))}' data-e='{ende}'>",
         "<button class='hz' aria-label='Merken'>♡</button>",
         "<span class='bl'>" + ("<span class='best'>🏆 Günstigstes</span>"
@@ -851,6 +1026,7 @@ def karte(a, bestes=False):
         f"<div><div class='t'>{titel}</div>",
         f"<div class='p'>{euro} {waehrung}</div>",
         f"<div class='v'>{porto_text}</div>",
+        cm_zeile,
         f"<span class='a {art}'>{text}</span>",
         f"<div class='x{' b' if auktion else ''}'>{zusatz}</div>",
         f"<div class='d'>📍 {ort}</div>",
@@ -1007,6 +1183,7 @@ seite = [
     "<option value='bald'>Endet bald (Auktionen)</option>",
     "<option value='billig'>Günstigste zuerst</option>",
     "<option value='teuer'>Teuerste zuerst</option>",
+    "<option value='cm'>Günstig gegenüber Cardmarket</option>",
     "</select>",
     "<div class='reihe'>",
     "<button class='an' data-g='alle'>Alle Produkte</button>",
@@ -1123,55 +1300,6 @@ with open("_site/version.json", "w", encoding="utf-8") as f:
 with open("_site/stand.json", "w", encoding="utf-8") as f:
     json.dump(stand, f)
 
-# --- Cardmarket-Preise für die Sammlung (öffentliche Tagesdateien, nur Versiegeltes) ---
-CM = "https://downloads.s3.cardmarket.com/productCatalog/"
-SPIEGEL = "https://raw.githubusercontent.com/ZyzyThePizi/pokemon-price-data/main/prices/"
-
-
-def cent(wert):
-    return round(wert * 100) if wert else None
-
-
-def preise_original():
-    namen = abruf(CM + "productList/products_nonsingles_6.json")["products"]
-    guide = abruf(CM + "priceGuide/price_guide_6.json")
-    werte = {w["idProduct"]: w for w in guide["priceGuides"]}
-    liste = []
-    for p in namen:
-        w = werte.get(p["idProduct"], {})
-        liste.append([p["idProduct"], p["name"], cent(w.get("trend")), cent(w.get("low"))])
-    return guide["createdAt"][:10], liste
-
-
-def preise_spiegel():
-    """Dieselben Zahlen als Kopie, falls die Originaldatei nicht erreichbar ist"""
-    namen, guide = abruf(SPIEGEL + "products.json"), abruf(SPIEGEL + "latest.json")
-    werte = {w[0]: w for w in guide["rows"]}
-    liste = [[p[0], p[1], cent(werte.get(p[0], [0] * 3)[2]), cent(werte.get(p[0], [0] * 3)[1])]
-             for p in namen["rows"] if p[3] != 51]  # 51 = Einzelkarten
-    return guide["sourceCreatedAt"][:10], liste
-
-
-def hole_preise():
-    try:
-        alt = abruf(f"{SEITE}preise.json?t={int(time.time())}")
-        assert alt["p"] and alt["geholt"]
-    except Exception:
-        alt = None
-    if alt and time.time() - alt["geholt"] < 6 * 3600:
-        return alt  # höchstens viermal am Tag neu laden
-    for quelle in (preise_original, preise_spiegel):
-        try:
-            tag, liste = quelle()
-            liste = [p for p in liste if p[2]]
-            if len(liste) > 500:
-                return {"stand": tag, "geholt": int(time.time()), "p": liste}
-        except Exception as fehler:
-            print("Cardmarket-Preise:", quelle.__name__, repr(fehler)[:200])
-    return alt
-
-
-preise = hole_preise()
 if preise:
     with open("_site/preise.json", "w", encoding="utf-8") as f:
         json.dump(preise, f, ensure_ascii=False, separators=(",", ":"))
