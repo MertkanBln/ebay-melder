@@ -1,0 +1,118 @@
+<!doctype html><html lang="de" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><title>Pokémon Einladungen</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0c0c14;--card:#181824;--ink:#f5f5fa;--mute:#9d9db5;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.35 Outfit,system-ui,sans-serif}
+main{max-width:720px;margin:auto;padding:10px;padding-top:calc(10px + env(safe-area-inset-top,0px));padding-bottom:calc(10px + env(safe-area-inset-bottom,0px))}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;margin-bottom:10px;border-radius:16px;background:var(--card)}
+.tabs a{display:flex;align-items:center;justify-content:center;min-height:46px;border-radius:12px;color:#c9d0e0;font-size:17px;font-weight:600;text-decoration:none}
+.tabs a.an{background:#ffcb05;color:#111;font-weight:800}
+.hero{border-radius:18px;padding:14px 16px;color:#14142b;background:linear-gradient(125deg,#ffe259,#ff9a5a 28%,#ff7eb6 50%,#9b8cff 73%,#5ee7df)}
+h1{margin:0;font-size:1.5rem;font-weight:800;line-height:1;letter-spacing:-.03em}
+#stat{margin:8px 0 5px;font-weight:600}.track{height:7px;border-radius:9px;background:#14142b2b}#bar{height:100%;width:0;border-radius:9px;background:#14142b;transition:width .3s}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);padding:6px 0}
+input{width:100%;border:0;border-radius:12px;padding:10px 14px;font:inherit;font-size:16px;background:var(--card);color:var(--ink)}
+.chips{display:flex;gap:6px;overflow-x:auto;margin-top:6px;scrollbar-width:none}
+button{font:600 14px Outfit,system-ui,sans-serif;border:0;cursor:pointer;color:var(--ink)}
+.chips button{white-space:nowrap;padding:7px 12px;border-radius:99px;background:var(--card)}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:8px}
+article{background:var(--card);border-radius:16px;padding:5px;display:flex;flex-direction:column}
+.top{border-radius:12px;padding:8px 10px;display:flex;flex-direction:column;justify-content:space-between;color:#14142b;background:hsl(var(--h) 90% 76%)}
+.top span{font-size:12px;font-weight:600}.top b{font-size:1.35rem;font-weight:800;letter-spacing:-.02em}
+h3{margin:6px 5px;font-size:14px;font-weight:600;flex:1;overflow-wrap:anywhere;hyphens:auto}
+.act{display:flex;gap:6px}a.go{flex:1;text-align:center;padding:8px 4px;border-radius:11px;background:#ffd814;color:#14142b;font-weight:800;text-decoration:none}
+.ok{width:36px;border-radius:11px;background:var(--bg);font-size:19px}.done .top{filter:grayscale(1);opacity:.55}.done .ok{background:#22b573;color:#fff}
+.done a.go{background:var(--bg);color:var(--ink)}
+footer{color:var(--mute);font-size:13px;margin-top:20px}footer a{color:inherit}
+</style></head><body><main>
+<div class="tabs"><a href="./">eBay</a><a class="an" href="amazon.html" aria-current="page">Amazon</a></div>
+<header class="hero"><h1>Pokémon Einladungen</h1><p id="stat"></p><div class="track"><div id="bar"></div></div></header>
+<nav><input type="search" id="q" placeholder="Artikel suchen" aria-label="Artikel suchen"><div class="chips" id="st"></div><div class="chips" id="sets"></div></nav>
+<div id="list"></div>
+<footer>Deutsche Artikel laut <a href="https://boostercheck.de/amazon-einladungen" target="_blank" rel="noopener">Boostercheck</a> (26.12.2026). Preise können abweichen. Prüfe, ob Amazon selbst verkauft. Häkchen werden nur in diesem Browser gespeichert.</footer>
+</main><script>
+const S={D:"Delta-Herrschaft",J:"30 Jahre",N:"Dunkelnacht",W:"Wachsendes Chaos",O:"Optimale Ordnung",E:"Erhabene Helden",F:"Fatale Flammen",M:"Mega-Entwicklung",P:"Prismatische Entwicklungen",T:"Stürmische Funken",Z:"Maskerade im Zwielicht",X:"Weitere"};
+// Neue Artikel: Preis|Amazon-Nummer|Set|Name
+const R=`209.99|B0H8SVZJ12|J|Ultra-Premium-Kollektion Psiana ex
+209.99|B0H8SVVJNX|J|Ultra-Premium-Kollektion Nachtara ex
+104.99|B0F3JMMCBN|P|Super-Premium-Kollektion
+89.82|B0HGFPYPBV|D|18er Booster-Display
+89.82|B0GZLF7S4B|N|18er Booster-Display
+89.82|B0GGJBGWD1|O|18er Booster-Display
+89.82|B0DGY2S5N1|T|18er Booster-Display
+79.99|B0FNRMCVVS|P|Premium-Figuren-Kollektion
+69.95|B0H8SX6F9J|J|Mini-Tin-Bundle Tag
+69.95|B0H8T2DHNX|J|Mini-Tin-Bundle Nacht
+52.99|B0H8T3F66P|J|Top-Trainer-Box
+52.99|B0HGFN92L4|D|Top-Trainer-Box
+52.99|B0GSWW3VTB|W|Top-Trainer-Box
+52.99|B0CYNYTXS7|Z|Top-Trainer-Box
+49.99|B0H8SZ918N|J|Ditto Premium-Kollektion
+46.99|B0GVK9M5WB|X|Mega-Zygarde-ex Premium-Kollektion
+46.99|B0H29VV2HJ|X|Mega-Quajutsu-ex Premium-Kollektion
+46.99|B0FPMWPD3Y|X|Relaxo & Heiteira Spezial-Kollektion
+44.99|B0H8SSWNHB|J|Ordner-Kollektion
+36.99|B0H8T3M9KW|J|Figuren-Kollektion Mew
+36.99|B0H8T5LMYY|J|Figuren-Kollektion Mewtu
+29.94|B0H8SWP7XM|J|Boosterbundle
+29.94|B0HGF9K6J2|D|Boosterbundle
+29.94|B0GZL4H3Q2|N|Boosterbundle
+29.94|B0GSWLRPTH|W|Boosterbundle
+29.94|B0GGJ6D8RQ|O|Boosterbundle
+29.94|B0DTQ5XQ62|P|Boosterbundle
+29.94|B0DJH7DL1K|T|Boosterbundle
+24.99|B0H8SXWDNC|J|Tin-Box Quajutsu ex
+24.99|B0H8T2Z3VM|J|Tin-Box Feelinara ex
+24.99|B0H8T3KD5W|J|Kollektion Quajutsu ex
+24.99|B0H8SV4JX6|J|Kollektion Feelinara ex
+24.99|B0H8SXT69F|J|Kampfdeck Nachtara ex
+24.99|B0H8SV6X9S|J|Kampfdeck Psiana ex
+24.99|B0G7HBD1R2|E|Mega-Flambirex-ex Kollektion
+24.99|B0GGHSKQ48|X|Tin Mega-Glurak X
+24.99|B0GGJ7KCW6|X|Tin Mega-Glurak Y
+24.99|B0GVN137WD|X|Tin Mega-Gengar
+24.99|B0GVN4RCJY|X|Tin Mega-Pixi
+24.99|B0H9SFPVTD|X|Tin Mega-Darkrai
+24.99|B0H9S7R8N3|X|Tin Mega-Zeraora
+23.99|B0H8SY4X2C|J|Poster-Kollektion
+18.99|B0H8T5DX4B|J|Tech-Sticker Lucario
+18.99|B0H8SSKYLT|J|Tech-Sticker Alola-Kokowei
+17.99|B0H5CCX3CM|X|Erste Partner Serie 3
+15.99|B0HGFBWVW9|D|3er-Blister Jurob
+15.99|B0GZL4RVJ9|N|3er-Blister Bithora
+15.99|B0GSWW4NWN|W|3er-Blister Glutexo
+15.99|B0GGJ7QDMJ|O|3er-Blister Endivie
+15.99|B0FTG6B335|F|3er-Blister Sniebel
+15.99|B0FP2Z6LFM|M|3er-Blister Entoron
+15.31|B0H8SW6YZ8|J|Mini-Tin Lapras & Driftlon
+15.18|B0DX2CRGM6|P|Mini-Tin Nachtara
+14.67|B0H8SWNTZ8|J|Mini-Tin Mew & Alola-Kokowei
+14.01|B0H8SY7RKC|J|Mini-Tin Mewtu & Zurrokex
+13.99|B0H8T5D462|J|Mini-Tin Nachtara & Alola-Mauzi
+13.99|B0H8T69GVL|J|Mini-Tin Pikachu & Riffex
+13.99|B0H8T2VBFV|J|Mini-Tin Quajutsu & Volbeat
+13.70|B0GY14Q8NT|X|Mini-Tin Illumina City Meganie
+13.69|B0GY11NPL4|X|Mini-Tin Illumina City Flambirex
+13.58|B0GY11CT5S|X|Mini-Tin Illumina City Galagladi
+13.47|B0DX2D5D82|P|Mini-Tin Psiana
+13.13|B0DX2G6CT6|P|Mini-Tin Aquana
+12.99|B0H8T22TCG|J|2er-Blister Evoli
+11.12|B0GY17G1F6|X|Mini-Tin Illumina City Impergator`.trim().split("\n").map(l=>l.trim().split("|"));
+const K="pkm-einladungen";let d={};try{d=JSON.parse(localStorage.getItem(K))||{}}catch(e){}
+function save(){try{localStorage.setItem(K,JSON.stringify(d))}catch(x){}}
+if(!d._alle){R.forEach(r=>d[r[1]]=true);d._alle=true;save()}
+const $=i=>document.getElementById(i);let st="all",set="";
+const H={J:48,D:265,N:235,W:350,O:145,E:25,F:8,M:190,P:310,T:58,Z:170,X:210};
+function chips(el,list,cur){$(el).innerHTML=list.map(([k,v])=>`<button data-k="${k}" aria-pressed="${k==cur}">${v}</button>`).join("")}
+function draw(){const q=$("q").value.toLowerCase().trim();
+chips("st",[["all","Alle"],["open","Offen"],["done","Angefragt"]],st);
+chips("sets",[["","Alle Sets"],...Object.entries(S)],set);
+$("list").innerHTML=R.filter(([p,a,s,n])=>!(st=="open"&&d[a]||st=="done"&&!d[a]||set&&s!=set)&&(n+" "+S[s]).toLowerCase().includes(q))
+.map(([p,a,s,n])=>`<article class="${d[a]?"done":""}" style="--h:${H[s]}"><div class="top"><span>${S[s]}</span><b>${p.replace(".",",")} €</b></div><h3>${n}</h3><div class="act"><a class="go" href="https://www.amazon.de/dp/${a}" target="_blank" rel="noopener" data-go="${a}">${d[a]?"✓ Angehakt":"Anfragen"}</a><button class="ok" data-a="${a}" aria-pressed="${!!d[a]}" aria-label="${n}, ${S[s]}: als angefragt markieren">✓</button></div></article>`).join("")||"<p>Keine Artikel für diese Auswahl.</p>";
+const c=R.filter(r=>d[r[1]]).length;$("bar").style.width=c/R.length*100+"%";$("stat").textContent=c+" von "+R.length+" angefragt"}
+function pick(el,f){$(el).onclick=e=>{const k=e.target.dataset.k;if(k===undefined)return;const x=$(el).scrollLeft;f(k);draw();$(el).scrollLeft=x}}
+pick("st",k=>st=k);pick("sets",k=>set=k);
+$("list").onclick=e=>{const {a,go}=e.target.dataset;if(a){d[a]=!d[a];save();draw()}else if(go){d[go]=true;save();setTimeout(draw,300)}};
+$("q").oninput=draw;draw();
+</script></body></html>
