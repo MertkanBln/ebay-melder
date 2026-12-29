@@ -127,7 +127,17 @@ h2 b{color:#ffcb05}
 .gitter{display:grid;gap:10px;
 grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
 .k{display:flex;flex-direction:column;overflow:hidden;background:#171b25;
-border:1px solid #2a3040;border-radius:14px;color:#eef;text-decoration:none}
+border:1px solid #2a3040;border-radius:14px}
+.k a{color:#eef;text-decoration:none}
+.k .w{padding:0 10px 10px;margin-top:auto}
+.w:empty{display:none}
+.w button{width:100%;min-height:44px;margin-top:8px;border-radius:10px;
+white-space:normal;padding:6px}
+.w .er{border-color:#ffcb05;background:none;color:#ffcb05;font-weight:700}
+.w .er.an{background:#ffcb05;color:#111}
+.w .er:disabled{border-color:#2a3040;color:#8b93a7;font-weight:400}
+.w input{margin:8px 0 0}
+.w p{font-size:12px;line-height:1.4;color:#8b93a7;margin:8px 0 0}
 .k img{width:100%;aspect-ratio:1;object-fit:contain;background:#fff}
 .k div{padding:10px}
 .k div div{padding:0}
@@ -175,7 +185,7 @@ function sortieren(){
     }).forEach(k=>box.appendChild(k));
   });
 }
-document.querySelectorAll('button').forEach(b=>b.onclick=()=>{
+document.querySelectorAll('.reihe button').forEach(b=>b.onclick=()=>{
   b.parentNode.querySelectorAll('button')
     .forEach(x=>x.classList.remove('an'));
   b.classList.add('an');
@@ -186,6 +196,82 @@ document.querySelectorAll('button').forEach(b=>b.onclick=()=>{
 q.oninput=zeigen;
 s.onchange=sortieren;
 sortieren();
+
+// Auktions-Erinnerung: der Themenname bleibt nur in diesem Browser
+const TAG=86400000;
+const mem={};
+function lies(k){try{return localStorage.getItem(k)}catch(e){return mem[k]||null}}
+function merke(k,v){mem[k]=v;try{localStorage.setItem(k,v)}catch(e){}}
+let gestellt={};
+try{gestellt=JSON.parse(lies('wecker')||'{}')}catch(e){}
+function neu(typ,text,klasse){
+  const x=document.createElement(typ);
+  if(text) x.textContent=text;
+  if(klasse) x.className=klasse;
+  return x;
+}
+function knopf(w){
+  const k=w.closest('.k'), ende=Date.parse(k.dataset.e), rest=ende-Date.now();
+  const fertig=gestellt[k.dataset.id];
+  w.replaceChildren();
+  const b=neu('button','⏰ Erinnern','er');
+  if(fertig){b.textContent='✓ '+fertig.join(' + ')+' Min vorher';b.classList.add('an');}
+  if(rest<120000){b.textContent='Beendet';b.disabled=true;}
+  else if(rest>3*TAG){
+    const ab=new Date(ende-3*TAG).toLocaleString('de-DE',
+      {day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+    b.textContent='⏰ Erinnern ab '+ab;b.disabled=true;
+  }
+  b.onclick=()=>{ if(w.children.length>1) knopf(w); else menue(w); };
+  w.append(b);
+}
+function menue(w){
+  const k=w.closest('.k'), ende=Date.parse(k.dataset.e);
+  if(!lies('thema')){
+    const i=neu('input'), ok=neu('button','Speichern'), p=neu('p','Einmalig: dein ntfy-Themenname');
+    i.placeholder='melder-…';i.autocapitalize='off';i.autocomplete='off';
+    ok.onclick=()=>{
+      const t=i.value.trim();
+      if(!/^[-_A-Za-z0-9]{1,64}$/.test(t)){p.textContent='Bitte genau den Namen aus der ntfy-App eintragen.';return;}
+      merke('thema',t);knopf(w);menue(w);
+    };
+    w.append(p,i,ok);
+    return;
+  }
+  const da=gestellt[k.dataset.id]||[];
+  const p=neu('p','');
+  [10,30,60].filter(m=>!da.includes(m)&&ende-m*60000>Date.now()+30000).forEach(m=>{
+    const b=neu('button',m+' Min vorher');
+    b.onclick=()=>stelle(w,k,ende,m,p);
+    w.append(b);
+  });
+  if(w.children.length==1) p.textContent='Keine weitere Zeit möglich.';
+  const x=neu('button','Themennamen ändern');
+  x.onclick=()=>{merke('thema','');knopf(w);menue(w);};
+  w.append(x,p);
+}
+async function stelle(w,k,ende,m,p){
+  w.querySelectorAll('button').forEach(b=>b.disabled=true);
+  p.textContent='Wird gestellt…';
+  const uhr=new Date(ende).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
+  try{
+    const a=await fetch('https://ntfy.sh/',{method:'POST',body:JSON.stringify({
+      topic:lies('thema'),
+      title:'⏰ Auktion endet um '+uhr+' Uhr',
+      message:k.querySelector('.t').textContent+'\\nAntippen für den aktuellen Preis',
+      click:k.querySelector('a').href,
+      delay:String(Math.floor(ende/1000)-m*60)
+    })});
+    if(!a.ok) throw new Error(a.status);
+    gestellt[k.dataset.id]=(gestellt[k.dataset.id]||[]).concat(m).sort((x,y)=>y-x);
+    merke('wecker',JSON.stringify(gestellt));
+    knopf(w);
+  }catch(e){
+    w.querySelectorAll('button').forEach(b=>b.disabled=false);
+    p.textContent='Hat nicht geklappt. Bitte gleich nochmal versuchen.';
+  }
+}
+document.querySelectorAll('.w').forEach(knopf);
 """
 
 
@@ -212,16 +298,21 @@ def karte(a):
     art = "auktion" if auktion else "sofort"
     text = "Auktion" if auktion else "Sofort-Kauf"
     datum = a.get("itemCreationDate", "")
+    ende = (a.get("itemEndDate") or "") if auktion else ""
     return "".join([
-        f"<a class='k' href='{link}' data-t='{titel.lower()}'",
-        f" data-a='{art}' data-p='{wert}' data-d='{datum}'>",
+        f"<div class='k' data-t='{titel.lower()}'",
+        f" data-a='{art}' data-p='{wert}' data-d='{datum}'",
+        f" data-id='{html.escape(nummer(a['itemId']))}' data-e='{ende}'>",
+        f"<a href='{link}'>",
         f"<img loading='lazy' src='{bild}' alt=''>",
         f"<div><div class='t'>{titel}</div>",
         f"<div class='p'>{euro} {waehrung}</div>",
         f"<span class='a {art}'>{text}</span>",
         zeitpunkt("Eingestellt", datum, "d"),
-        zeitpunkt("Endet", a.get("itemEndDate") if auktion else "", "d e"),
+        zeitpunkt("Endet", ende, "d e"),
         "</div></a>",
+        "<div class='w'></div>" if ende else "",
+        "</div>",
     ])
 
 
