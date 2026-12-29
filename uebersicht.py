@@ -266,12 +266,37 @@ padding:12px 14px;margin:8px 0}
 .weg a{display:flex;justify-content:space-between;padding:10px 0;color:#9ecbff;
 text-decoration:none;border-top:1px solid #2a3040;font-size:14px}
 .weg a span{color:#8b93a7}
+.sp{flex:1.25;display:flex;border:1px solid #ffcb05;border-radius:99px;overflow:hidden}
+.stand .sp button{border:0;border-radius:0;gap:7px}
+.stand .sp #nz{flex:0 0 44px;border-left:1px solid #ffcb05;font-size:15px}
+.stand .sp.an button{background:#ffcb05;color:#111}
+.stand .sp.an #nz{border-left-color:rgba(0,0,0,.25)}
+#eb{margin:0 0 14px}
+.ek{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:0 0 8px}
+.ek h2{margin:0;font-size:18px}
+.ek span{color:#8b93a7;font-size:12px}
+.el{background:#171b25;border:1px solid #2a3040;border-radius:16px;overflow:hidden}
+.z{display:flex;align-items:center;border-top:1px solid #2a3040;padding-right:4px}
+.z:first-child{border-top:0}
+.z a{flex:1;min-width:0;display:flex;align-items:center;gap:12px;padding:10px 0 10px 12px;color:#eef;text-decoration:none}
+.z img{width:58px;height:58px;border-radius:10px;object-fit:contain;background:#fff;flex:none}
+.z .m{flex:1;min-width:0}
+.z .r{color:#ffcb05;font-size:15px;font-weight:800}
+.z.eil .r{color:#ff8a80}
+.z .n{font-size:14px;margin:2px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.z .g{font-size:16px;font-weight:800}
+.z .g small{color:#8b93a7;font-size:12px;font-weight:400;margin-left:7px}
+.z button{flex:none;width:46px;height:46px;margin:0 4px;padding:0;border:0;border-radius:50%;background:none;color:#ffcb05;display:grid;place-items:center}
+.z button.an{background:#ffcb05;color:#111}
+.z button:disabled{color:#566}
+#eb .me{width:100%;min-height:46px;border:0;border-top:1px solid #2a3040;border-radius:0;background:none;color:#ffcb05;font-weight:700}
 [hidden]{display:none!important}
 """
 
 JS = """
 const q=document.getElementById('q');
 const s=document.getElementById('s');
+var gebaut;
 let g='alle', art='alle';
 const el=id=>document.getElementById(id);
 let herz=[];
@@ -304,6 +329,7 @@ function zeigen(){
   el('leer').hidden=alle>0;
   el('zr').hidden=!(q.value||g!='alle'||art!='alle'||s.value!='neu'
     ||['sp','la','pv','pb'].some(i=>el(i).value));
+  if(typeof gebaut!='undefined') bald();
 }
 function sortieren(){
   document.querySelectorAll('.gitter').forEach(box=>{
@@ -417,6 +443,7 @@ function auf(w){
   document.body.style.overflow='hidden';
 }
 function zu(){
+  bald();
   $('bd').hidden=$('bb').hidden=true;
   document.body.style.overflow='';
 }
@@ -435,6 +462,61 @@ $('bo').onclick=()=>{
 $('bd').onclick=$('bx').onclick=$('by').onclick=zu;
 document.querySelectorAll('.w').forEach(knopf);
 
+// Endet bald: Auktionen der nächsten 24 Stunden, die nächste zuerst
+let mehr=false;
+function bald(){
+  const box=$('eb'), jetzt=Date.now(), schon=new Set();
+  const liste=[...document.querySelectorAll(".k[data-a='auktion']")].filter(k=>{
+    const d=k.dataset, rest=Date.parse(d.e)-jetzt;
+    if(d.u=='1'||!(rest>0&&rest<=86400000)||schon.has(d.id)) return false;
+    schon.add(d.id);
+    return true;
+  }).sort((x,y)=>Date.parse(x.dataset.e)-Date.parse(y.dataset.e));
+  box.hidden=!liste.length||!$('zr').hidden;
+  if(box.hidden) return;
+  const neu=(art,klasse,text)=>{
+    const x=document.createElement(art);
+    if(klasse) x.className=klasse;
+    if(text) x.textContent=text;
+    return x;
+  };
+  const kopf=neu('div','ek'), titel=neu('h2','','⏳ Endet bald · ');
+  titel.append(neu('b','',String(liste.length)));
+  const uhr=new Date($('nr').dataset.bau*1000).toLocaleTimeString('de-DE',
+    {hour:'2-digit',minute:'2-digit',timeZone:'Europe/Berlin'});
+  kopf.append(titel,neu('span','','Gebote von '+uhr+' Uhr'));
+  const reihe=neu('div','el');
+  liste.slice(0,mehr?99:4).forEach(k=>{
+    const min=Math.floor((Date.parse(k.dataset.e)-jetzt)/60000), w=k.querySelector('.w');
+    const e=neu('div','z'+(min<60?' eil':'')), a=neu('a'), bild=neu('img'), m=neu('div','m');
+    a.href=k.querySelector('a').href;
+    bild.src=k.querySelector('img').src; bild.alt=''; bild.loading='lazy';
+    const g=neu('div','g',k.querySelector('.p').textContent);
+    g.append(neu('small','',k.querySelector('.x').textContent.replace(/^🔨 /,'')));
+    m.append(neu('div','r',min<1?'Gleich vorbei':min<60?'Noch '+min+' Min'
+        :'Noch '+Math.floor(min/60)+' Std '+min%60+' Min'),
+      neu('div','n',k.querySelector('.t').textContent),g);
+    a.append(bild,m);
+    const da=gewaehlt[k.dataset.id], b=neu('button',da?'an':'');
+    b.innerHTML="<svg viewBox='0 0 24 24' width='22' height='22' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M6 9a6 6 0 0 1 12 0c0 6 2.5 7 2.5 7h-17S6 15 6 9M10 20a2.2 2.2 0 0 0 4 0'/></svg>";
+    b.setAttribute('aria-label',da?'Erinnerung '+dauer(da)+' vorher ändern':'Erinnern');
+    b.disabled=min<6;
+    b.onclick=()=>auf(w);
+    e.append(a,b);
+    reihe.append(e);
+  });
+  if(liste.length>4){
+    const b=neu('button','me',mehr?'Weniger anzeigen':'Alle '+liste.length+' anzeigen');
+    b.onclick=()=>{mehr=!mehr;bald();};
+    reihe.append(b);
+  }
+  box.replaceChildren(kopf,reihe);
+}
+gebaut=1;
+bald();
+setInterval(()=>{if($('bb').hidden) bald();},30000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&$('bb').hidden) bald();});
+
 // Nachtruhe mit einem Tipp: startet bei GitHub die Aufgabe ruhe.yml
 (()=>{
   const n=$('nr'), API='https://api.github.com/repos/MertkanBln/ebay-melder/';
@@ -445,11 +527,14 @@ document.querySelectorAll('.w').forEach(knopf);
     const m=JSON.parse(hol('ruhe'));
     if(m&&m.zeit>+n.dataset.bau){an=m.an;zeit=m.uhr||zeit;}
   }catch(e){}
+  const text=t=>{
+    n.innerHTML="<svg viewBox='0 0 24 24' width='17' height='17' fill='currentColor' aria-hidden='true'><path d='M20.5 14.6A8.6 8.6 0 0 1 9.4 3.5a.6.6 0 0 0-.8-.7 9.6 9.6 0 1 0 12.6 12.6.6.6 0 0 0-.7-.8z'/></svg>";
+    n.append(t);
+  };
   const zeig=()=>{
-    n.classList.toggle('an',an);
+    $('nk').classList.toggle('an',an);
     n.setAttribute('aria-pressed',an);
-    n.textContent=an?'🌙 Ruhe an':'🌙 Ruhe aus';
-    $('nz').textContent='🕐 '+zeit+' Uhr';
+    text(an?'Ruhe '+zeit+' Uhr':'Ruhe aus');
   };
   const sag=t=>{$('nm').textContent=t;$('nm').hidden=!t;};
   const kopf=()=>({Authorization:'Bearer '+schluessel,Accept:'application/vnd.github+json'});
@@ -475,7 +560,7 @@ document.querySelectorAll('.w').forEach(knopf);
   async function schalte(ziel,uhr){
     if(!schluessel){offenZiel=[ziel,uhr];return frage();}
     n.disabled=$('nz').disabled=true;
-    n.textContent='🌙 Moment …';
+    text('Moment …');
     let code=0;
     try{
       code=(await fetch(API+'actions/workflows/ruhe.yml/dispatches',{method:'POST',
@@ -671,9 +756,9 @@ def ruhe_knopf():
     except (OSError, UnicodeDecodeError):
         pass
     an = "1" if lade_ruhe() else "0"
-    return (f"<button id='nr' data-an='{an}' data-zeit='{zeit}' "
+    return (f"<div class='sp' id='nk'><button id='nr' data-an='{an}' data-zeit='{zeit}' "
             f"data-bau='{int(time.time())}'>🌙 Ruhe</button>"
-            "<button id='nz' aria-label='Uhrzeit der Nachtruhe ändern'></button>")
+            "<button id='nz' aria-label='Uhrzeit der Nachtruhe ändern'>▾</button></div>")
 
 
 def reiter(aktiv):
@@ -749,6 +834,7 @@ seite = [
     "target='_blank' rel='noopener'>＋ Produkt</a></div>",
     "<div id='nm' role='status' hidden></div>",
     push_status(),
+    "<div id='eb' hidden></div>",
     "<input id='q' placeholder='Suchen…'>",
     "<select id='s'>",
     "<option value='neu'>Neueste zuerst</option>",
