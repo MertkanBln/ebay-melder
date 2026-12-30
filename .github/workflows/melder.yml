@@ -16,6 +16,8 @@ jobs:
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main  # wartende Läufe nehmen den neuesten Stand, sonst gibt es Konflikte beim Speichern
       - run: python3 melder.py
         env:
           EBAY_APP_ID: ${{ secrets.EBAY_APP_ID }}
