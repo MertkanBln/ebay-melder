@@ -28,9 +28,10 @@ DATEI = "gesehen.json"
 
 # Titel mit diesen Mustern werden nicht gemeldet und auf der Seite ausgeblendet
 AUSBLENDEN = [
-    r"\bleere?[rsnm]?\b", r"\bempty\b", r"\bohne (karten|booster|inhalt)\b",
+    r"(?<!keine )\bleere?[rsnm]?\b", r"\bempty\b", r"\bohne (karten|booster|inhalt)\b",
     r"\bno (cards|packs|boosters)\b", r"\beinzelkarten?\b", r"\bsingle cards?\b",
-    r"\bproxy\b", r"\bcode ?(card|karte)s?\b", r"\bacryl", r"\bschutzhülle",
+    r"\bproxy\b", r"(?<!mit )(?<!inkl )(?<!inkl\. )(?<!inklusive )\bcode ?(card|karte)s?\b",
+    r"(?<!mit )(?<!inkl )(?<!inkl\. )(?<!inklusive )\bacryl", r"\bnur (die )?(verpackung|umverpackung|karton|dose)\b", r"\bschutzhülle",
     r"\b(psa|cgc|bgs)\b", r"\bswsh ?\d{2,3}\b", r"\b\d{2,3}/\d{2,3}\b",
 ]
 
@@ -409,9 +410,13 @@ def will_push(name, a):
     return True
 
 
+GEDULD = 10 * 60  # so lange darf der Wächter brauchen, bevor der Melder selbst klingelt
+
+
 def lade_waechter():
     """(läuft, Nummern): Was hat der Wächter bei Cloudflare schon gemeldet?
     Ohne Adresse (Geheimnis WAECHTER_URL) oder ohne Lebenszeichen arbeitet der Melder wie immer allein."""
+    global GEDULD
     adresse = os.environ.get("WAECHTER_URL", "").strip().rstrip("/")
     if adresse and "://" not in adresse:
         adresse = "https://" + adresse
@@ -423,6 +428,7 @@ def lade_waechter():
         if alter < a["takt"] * 60 + 240:
             if time.time() - stand.get("waechter", 0) > 3000:  # nicht bei jedem Lauf speichern
                 stand["waechter"] = int(time.time())
+            GEDULD = max(GEDULD, (a["takt"] + 6) * 60)  # prüft er seltener, länger warten
             return True, set(a["ids"])
         print(f"Wächter: letztes Lebenszeichen vor {alter / 60:.0f} Min")
     except (OSError, ValueError, KeyError, TypeError) as fehler:
@@ -465,7 +471,7 @@ for name, begriff, _ in [] if nur_reserve else PRODUKTE:
         if a["itemId"] not in gesehen:
             if WACHT and not neue_suche:
                 # dem Wächter Zeit lassen, erst danach selbst melden
-                if time.time() - warte.setdefault(a["itemId"], int(time.time())) < 10 * 60:
+                if time.time() - warte.setdefault(a["itemId"], int(time.time())) < GEDULD:
                     continue
             warte.pop(a["itemId"], None)
             gesehen.add(a["itemId"])
