@@ -3,7 +3,7 @@
 Quellen: Bulbapedia, pokecompare.com, samuraiswordtokyo.com, techtrotree.co.uk (Inhalt),
 tcgcheck.de (deutsche UVP). Was nicht sicher ist, bleibt leer.
 """
-from gemeinsam import SETS, wortform
+from gemeinsam import SETS, neue_sets, wortform
 
 NAMEN = {"delta reign": "Delta-Herrschaft", "mega evolution": "Mega-Entwicklung",
          "30th celebration": "30 Jahre", "obsidian flames": "Obsidianflammen",
@@ -59,6 +59,11 @@ ERSCHIENEN = {
     "perfect order": "2026-03", "chaos rising": "2026-05", "pitch black": "2026-07",
     "30th celebration": "2026-09", "delta reign": "2026-11", "flowing fists": "2027-02",
 }
+for _s in neue_sets():  # aus sets.txt, von Hand Eingetragenes geht vor
+    _en = wortform(_s["en"]).strip()
+    ERSCHIENEN.setdefault(_en, _s["tag"][:7])
+    if _en not in NAMEN:
+        NAMEN[_en] = _s["de"]
 MONATE = ("Januar Februar März April Mai Juni Juli August September Oktober November "
           "Dezember").split()
 ZEHN = {"generations", "shining legends", "dragon majesty", "hidden fates", "champion s path",
@@ -81,7 +86,7 @@ PROMO = {
     "perfect order": "Balgoras", "chaos rising": "Fynx", "pitch black": "Zarude",
     "30th celebration": "Nidorina", "delta reign": "Kyogre", "flowing fists": "Riolu",
 }
-UVP = {"Top-Trainer-Box": 5499, "Boosterbundle": 2999, "18er Display": 8982, "36er Display": 17964,
+UVP = {"Top-Trainer-Box": 5499, "Boosterbundle": 2999, "18er Display": 8982, "36er Display": 17999,
        "Booster": 499, "Pokémon-Center-Box": 6199}
 
 

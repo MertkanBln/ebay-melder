@@ -6,6 +6,7 @@ from datetime import date, datetime, timedelta, timezone
 
 import bilder
 import katalog
+import neuheiten
 from produktinfo import deutsch, info
 
 SPIEGEL = "https://raw.githubusercontent.com/ZyzyThePizi/pokemon-price-data/main/prices/"
@@ -154,7 +155,9 @@ def kalender(liste, text, falten):
 
 def baue(preise, abruf, seite, text, falten):
     """Alle Daten für markt.html, Fehler halten die Webseite nie auf"""
-    ergebnis = {"stand": (preise or {}).get("stand", ""), "trends": {}, "termine": [], "tstand": ""}
+    ergebnis = {"stand": (preise or {}).get("stand", ""), "trends": {}, "termine": [], "tstand": "",
+                "vor": {"stand": "", "sets": []}}
+    fotos = {}
     try:
         tage = verlauf(preise, lambda: abruf(f"{seite}verlauf.json?t={int(time.time())}"), abruf)
         with open("_site/verlauf.json", "w", encoding="utf-8") as f:
@@ -173,6 +176,10 @@ def baue(preise, abruf, seite, text, falten):
             katalog.baue(preise, tage, fotos)
     except Exception as fehler:
         print("Trends übersprungen:", repr(fehler))
+    try:
+        ergebnis["vor"] = neuheiten.baue(preise, fotos)
+    except Exception as fehler:
+        print("Neuheiten übersprungen:", repr(fehler))
     try:
         liste, ergebnis["tstand"] = termine()
         kalender(liste, text, falten)

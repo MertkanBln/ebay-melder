@@ -43,6 +43,7 @@ h2{margin:20px 2px 8px;font-size:18px}
 .gk svg{width:28px;height:28px;flex:none}
 .klein{grid-template-columns:repeat(4,1fr);margin-top:12px}
 .klein button{min-height:40px;font-size:14px}
+.zwei{grid-template-columns:1fr 1fr}
 .klein button[aria-pressed=true]{background:#2a3040;color:#fff}
 .li{overflow:hidden;border:1px solid #2a3040;border-radius:16px;background:#171b25}
 .li>*{display:flex;align-items:center;gap:8px;width:100%;padding:11px 12px;border:0;border-top:1px solid #2a3040;background:none;color:#eef;text-decoration:none;text-align:left}
@@ -123,6 +124,20 @@ dialog li::marker{color:#ffcb05;content:'✓  '}
 #gl .re{flex:none}
 #gl .sg .re b,#gl .nr1 .re b{color:#7fd6a8}
 .ga{display:block;margin-bottom:1px;color:#ffcb05;font-size:12.5px;font-weight:700}
+.vk{margin-top:10px}
+.vk .bi{width:56px;height:56px}
+.vk .kf{background:none}
+.vk a.sh{min-height:58px}
+.vk .g{padding:0;background:none}
+.vk .re small{font-weight:600}
+.vk .re small.plus{color:#7fd6a8}
+.vk .re small.ueb{color:#ffb74d}
+.vk .weg .m b,.vk .weg .re b{color:#8b93a7;font-weight:600}
+.vk .weg .re b{text-decoration:line-through}
+.vk small.al{color:#ffb74d}
+.vk .no{color:#a2abc0;font-size:14px}
+.sl{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sl a{display:flex;align-items:center;justify-content:center;min-height:50px;border:1px solid #2a3040;border-radius:13px;background:#171b25;color:#eef;font-size:15px;font-weight:700;text-decoration:none;text-align:center}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -130,7 +145,7 @@ dialog li::marker{color:#ffcb05;content:'✓  '}
 <main>
 <div class="tabs"><a href="./">eBay</a></div>
 <h1>Markt</h1>
-<div class="wahl vier" id="w"><button type="button" data-w="trends">Trends</button><button type="button" data-w="guenstig">Günstig</button><button type="button" data-w="produkte">Produkte</button><button type="button" data-w="termine">Termine</button></div>
+<div class="wahl vier" id="w"><button type="button" data-w="trends">Trends</button><button type="button" data-w="guenstig">Günstig</button><button type="button" data-w="produkte">Produkte</button><button type="button" data-w="termine">Neuheiten</button></div>
 <div id="trends">
 <div class="wahl klein" id="t"><button type="button" data-t="7">7 Tage</button><button type="button" data-t="14">14 Tage</button><button type="button" data-t="30">30 Tage</button><button type="button" data-t="90">90 Tage</button></div>
 <div id="tl"></div>
@@ -142,7 +157,10 @@ dialog li::marker{color:#ffcb05;content:'✓  '}
 <div id="so" class="so" role="group" aria-label="Sortieren"></div>
 <div id="kl" aria-live="polite"></div>
 </div>
-<div id="termine"></div>
+<div id="termine" hidden>
+<div class="wahl klein zwei" id="nu"><button type="button" data-n="vor">Vorbestellen</button><button type="button" data-n="dat">Termine</button></div>
+<div id="nh"></div><div id="vb"></div><div id="tm"></div>
+</div>
 <dialog id="dp" aria-labelledby="dn"><div class="dk"><div><h2 id="dn"></h2><small id="da"></small></div><button type="button" id="dx" aria-label="Schließen"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div><div id="di"></div></dialog>
 </main>
 <script>
@@ -155,7 +173,15 @@ const SYM={"ttb": "<svg viewBox='0 0 48 48' aria-hidden='true'><path d='M7 17h34
 let K=null, kat=-1, sortiert='neu', menge=60;
 const geladen={};
 let was='trends', spanne='7', offen={};
-try{was=['termine','produkte','guenstig'].find(x=>x==localStorage.getItem('markt'))||'trends';}catch(e){}
+let neues='vor';
+try{was=['termine','produkte','guenstig'].find(x=>x==localStorage.getItem('markt'))||'trends';neues=localStorage.getItem('neuheiten')=='dat'?'dat':'vor';}catch(e){}
+// Links von Heute und aus dem Push öffnen gleich den richtigen Bereich
+function ausLink(){
+  const h=location.hash.slice(1);
+  if(h=='vorbestellen'||h=='termine'){was='termine';neues=h=='termine'?'dat':'vor';}
+  else if(h=='guenstig'||h=='trends'||h=='produkte') was=h;
+}
+ausLink();
 function kurve(w,farbe){
   const a=Math.min(...w), b=Math.max(...w), n='http://www.w3.org/2000/svg';
   const s=document.createElementNS(n,'svg'), p=document.createElementNS(n,'polyline');
@@ -493,7 +519,7 @@ $('pq').oninput=()=>{menge=60;katalog();};
 $('pq').onkeydown=e=>{if(e.key=='Enter') $('pq').blur();};
 $('zk').onclick=()=>{kat=-1;$('pq').value='';sortiert='neu';menge=60;katalog();scrollTo(0,0);};
 function termine(){
-  const box=$('termine'), jetzt=new Date();
+  const box=$('tm'), jetzt=new Date();
   jetzt.setHours(12,0,0,0);
   const rest=t=>Math.round((tag(t)-jetzt)/864e5);
   const l=(M.termine||[]).filter(x=>x.o?+x.t.slice(0,4)*4+(+x.t.slice(6)||4)>=jetzt.getFullYear()*4+Math.floor(jetzt.getMonth()/3)+1:rest(x.t)>=0);
@@ -504,7 +530,7 @@ function termine(){
     h.append(neu('small','','NÄCHSTES GROSSES SET'),neu('b','',set.n),
       neu('span','',tag(set.t).toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long',year:'numeric'})),neu('br'),
       neu('i','',n==0?'Heute!':n==1?'Morgen!':'Noch '+n+' Tage'));
-    box.append(h);
+    $('nh').replaceChildren(h);
   }
   const liste=(titel,z)=>{
     if(!z.length) return;
@@ -531,15 +557,69 @@ function termine(){
   if(!l.length) box.append(neu('p','','Gerade sind keine Termine eingetragen.'));
   if(M.tstand) box.append(neu('p','','Termine zuletzt geprüft am '+kurz(M.tstand)+'. Die Glocke trägt den Termin in deinen Kalender ein, mit Erinnerung am Tag davor.'));
 }
+// --- Neuheiten: wo kann man das nächste Set vorbestellen? ---
+const GLOCKE='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13M15.5 15.5L21 21"/></svg>';
+const SUCHE={d36:'Display',d18:'18er Display',ttb:'Top Trainer Box',bundle:'Booster Bundle'};
+function vorbestellen(){
+  const box=$('vb'), V=M.vor||{sets:[]};
+  const heute=new Date();heute.setHours(12,0,0,0);
+  const kurzTag=t=>tag(t).toLocaleDateString('de-DE',{day:'numeric',month:'numeric'});
+  const extern=(k,t,u)=>{const a=neu('a',k,t);a.href=u;a.target='_blank';a.rel='noopener';return a;};
+  box.replaceChildren();
+  const sets=V.sets.filter(s=>s.t.length<10||tag(s.t)>=heute);
+  sets.forEach(s=>{
+    box.append(neu('h2','',s.n+' vorbestellen'));
+    if(s.t.length<10) box.append(neu('p','','Erscheint voraussichtlich im '+tag(s.t+'-15').toLocaleDateString('de-DE',{month:'long',year:'numeric'})+'.'));
+    s.p.forEach(p=>{
+      const l=neu('div','li vk'), k=neu('div','kf'), m=neu('div','m');
+      m.append(neu('b','',p.a),neu('small','',[p.uvp?'UVP '+euro(p.uvp):'',p.c?'Cardmarket\u00a0'+euro(p.c):''].filter(Boolean).join(' · ')));
+      k.append(bild(p.nr?listenBild(p.nr,p.f):[],p.k,'bi',String(p.f)[0]=='b'),m);
+      if(SUCHE[p.k]){
+        const g=neu('a','g');
+        g.href='./?v='+BAUNR+'&suche='+encodeURIComponent('Pokemon '+s.n+' '+SUCHE[p.k]);
+        g.setAttribute('aria-label',p.a+' '+s.n+' bei eBay suchen lassen');g.innerHTML=GLOCKE;
+        k.append(g);
+      }
+      l.append(k);
+      p.l.forEach(x=>{
+        const a=extern('sh'+(x.st=='aus'?' weg':''),'',x.u), m=neu('div','m'), re=neu('div','re'), d=x.p-p.uvp;
+        m.append(neu('b','',x.s));
+        m.append(neu('small',x.st=='ja'&&x.alt?'al':'',x.st=='aus'?'Ausverkauft, Stand '+kurzTag(x.d):x.st=='bald'?'Bald bestellbar, Stand '+kurzTag(x.d):x.alt?'Zuletzt gesehen am '+kurzTag(x.d):'Vorbestellbar, Stand '+kurzTag(x.d)));
+        if(x.z&&x.st!='aus') m.append(neu('small','',x.z));
+        if(x.p) re.append(neu('b','',euro(x.p)));
+        if(x.p&&p.uvp&&x.st!='aus') re.append(neu('small',d>0?'ueb':'plus',d?euro(Math.abs(d))+(d>0?' über UVP':' unter UVP'):'genau UVP'));
+        a.append(m,re,neu('span','pf','›'));
+        l.append(a);
+      });
+      if(!p.l.length) l.append(neu('div','no','Noch kein Shop gefunden'));
+      box.append(l);
+    });
+    const w=encodeURIComponent('Pokémon '+s.n), z=neu('div','sl');
+    box.append(neu('h2','','Selbst nachsehen'));
+    z.append(extern('','Amazon','https://www.amazon.de/s?k='+w),extern('','Pokémon Center','https://www.pokemoncenter.com/de-de/category/tcg-cards'),
+      extern('','MediaMarkt','https://www.mediamarkt.de/de/search.html?query='+w),extern('','Thalia','https://www.thalia.de/suche?sq='+w));
+    box.append(z,neu('p','','Bei Amazon gibt es viele Pokémon-Artikel nur auf Einladung: Artikel öffnen und „Einladung anfordern“ antippen.'));
+  });
+  if(!sets.length) box.append(neu('p','','Gerade ist kein neues Set angekündigt. Sobald eins kommt, steht es hier und dein Handy meldet sich.'));
+  else box.append(neu('p','','Tippe auf die Lupe, wenn dein Handy bei neuen eBay-Angeboten für das Produkt klingeln soll.'));
+  if(V.stand) box.append(neu('p','','Zuletzt geprüft am '+kurz(V.stand)+', einmal am Tag. Preise ohne Versand, sie können sich schnell ändern. Bestellt wird nie automatisch.'));
+}
+function zeigNeues(){
+  $('vb').hidden=neues!='vor';$('tm').hidden=neues!='dat';
+  document.querySelectorAll('#nu button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.n==neues));
+}
+const ohneLink=()=>{if(location.hash) history.replaceState(null,'',location.pathname+location.search);};
+$('nu').onclick=e=>{const n=e.target.dataset.n;if(!n) return;neues=n;try{localStorage.setItem('neuheiten',n)}catch(e){}ohneLink();zeigNeues();};
+addEventListener('hashchange',()=>{ausLink();zeig();zeigNeues();});
 function zeig(){
   $('trends').hidden=was!='trends';$('termine').hidden=was!='termine';$('produkte').hidden=was!='produkte';$('guenstig').hidden=was!='guenstig';
   if(was=='produkte') katalog();
   if(was=='guenstig') guenstig();else ladeGuenstig();
   document.querySelectorAll('#w button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.w==was));
 }
-$('w').onclick=e=>{const w=e.target.dataset.w;if(!w) return;was=w;try{localStorage.setItem('markt',w)}catch(e){}zeig();};
+$('w').onclick=e=>{const w=e.target.dataset.w;if(!w) return;was=w;try{localStorage.setItem('markt',w)}catch(e){}ohneLink();zeig();};
 $('t').onclick=e=>{const t=e.target.dataset.t;if(!t) return;spanne=t;offen={};trends();};
-trends();termine();zeig();
+trends();termine();vorbestellen();zeigNeues();zeig();
 </script>
 </body>
 </html>

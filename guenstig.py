@@ -10,7 +10,7 @@ from datetime import date
 import bilder
 import katalog
 import produktinfo
-from gemeinsam import AMAZON, SETS, wortform
+from gemeinsam import AMAZON, SETS, neue_sets, wortform
 from vergleich import (MEHRERE, RAUS, arten_in, brauchbar, gesamt, hat, ist_deutsch,
                        lies_artikel)
 
@@ -33,6 +33,10 @@ MUSTER = {"30th celebration": "30 jahre|30 jahr|30 jähriges|30th|30 jubiläum|3
           "surging sparks": "stürmische funken|stuermische funken|surging sparks",
           "journey together": "reisegefährten|reisegefaehrten|journey together",
           "white flare": "weiße flammen|weisse flammen|white flare"}
+for _s in neue_sets():
+    SUCHWORT.setdefault(wortform(_s["en"]).strip(), _s["wort"])
+# noch nicht erschienene Sets: "Mega-Entwicklung Flinke Fäuste" ist nicht das Set Mega-Entwicklung
+KOMMT = "|".join([wortform(_s[k]).strip() for _s in neue_sets() for k in ("de", "en")] or ["flinke fäuste"])
 ANDERE = "|".join(  # ältere Sets und Reihen, die hier nicht mitmachen
     sorted({w for d, e in SETS.items() for w in (d, e)
             if produktinfo.ERSCHIENEN.get(e, "") < AB and e not in ("scarlet violet",)}, key=len, reverse=True))
@@ -73,7 +77,7 @@ def erkenne(titel, SAETZE):
     if len(funde) != 1:
         return None
     satz, arten = funde[0], arten_in(t)
-    if satz == "mega evolution" and hat("mega [a-zäöü]+ ex|flinke fäuste|flowing fists", t):
+    if satz == "mega evolution" and hat("mega [a-zäöü]+ ex|" + KOMMT, t):
         return None
     if not arten and hat(r"booster|boosterpacks?|boosterpackung|booster pack", t):
         ohne = t.replace(" 151 ", " ") if satz == "151" else t

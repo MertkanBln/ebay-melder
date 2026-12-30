@@ -11,6 +11,7 @@ import urllib.request
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
+import neuheiten
 import tippfehler as tipp
 from gemeinsam import (TIPP_ALLGEMEIN, TIPP_NAME, TIPP_WORTE, berichtigt, cm_produkt,
                        ist_deal, ist_neu, mit_auswahl, namen_liste, push_modi, tippfehler,
@@ -525,6 +526,16 @@ for nummer, (name, a) in enumerate(meldungen[:10]):
 else:
     if len(meldungen) > 10:
         sende("Noch mehr", f"{len(meldungen) - 10} weitere neue Angebote.")
+
+# Neue Sets und Vorbestellungen aus sets.txt und vorbestellen.txt, in der Ruhe erst danach
+if not ist_ruhe():
+    try:
+        nachrichten, merken = neuheiten.meldungen(stand.get("neuheiten"))
+        if all([sende(t, x + "\nAntippen öffnet DealBär",
+                      "https://mertkanbln.github.io/ebay-melder/markt.html#vorbestellen") for t, x in nachrichten]):
+            stand["neuheiten"] = merken
+    except Exception as fehler:  # darf die Suche nie aufhalten
+        print("Neuheiten übersprungen:", repr(fehler)[:100])
 
 wecker = 0
 minuten = lade_minuten()

@@ -5,6 +5,7 @@ from zoneinfo import ZoneInfo
 
 import guenstig
 import markt
+import neuheiten
 import tippfehler as tipp
 from vergleich import vergleiche
 import gemeinsam
@@ -1159,6 +1160,15 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&$('bb').h
     catch(e){meld('Deine Suchen konnten nicht geladen werden. Bitte gleich nochmal öffnen.');}
   };
   $('px').onclick=zu;
+  // Von Markt → Neuheiten: die Suche steht schon im Feld, nur noch Hinzufügen tippen
+  const vorschlag=new URLSearchParams(location.search).get('suche');
+  if(vorschlag){
+    const u=new URL(location.href);u.searchParams.delete('suche');history.replaceState(null,'',u);
+    $('np').onclick().then(()=>{
+      $('pn').value=vorschlag.replace(/[^\\wäöüÄÖÜßé& -]/g,' ').trim().slice(0,80);
+      if(!$('pm').textContent) meld('Die Suche ist vorbereitet. Tippe auf „Hinzufügen“, dann klingelt dein Handy bei neuen Angeboten.');
+    });
+  }
   $('pf').onsubmit=e=>{
     e.preventDefault();
     const name=$('pn').value.replace(/[|#()"]/g,' ').trim().split(/\\s+/).join(' ');
@@ -1660,6 +1670,12 @@ const PRUEFUNGEN=[
     const d=new Date(p+'T12:00:00'), t=(Date.now()-d)/864e5;
     return [t>3?'gelb':'gut','Vom '+datum(d)];
   }],
+  ['Neue Sets und Vorbestellungen',async()=>{
+    const p=(await version()).n;
+    if(!p) return ['grau','Noch nichts geprüft'];
+    const d=new Date(p+'T12:00:00'), t=(Date.now()-d)/864e5;
+    return [t>4?'gelb':'gut','Zuletzt geprüft am '+datum(d)];
+  }],
   ['Sammlung, Herzen und Häkchen',()=>schluessel('sammlungkey','meine-sammlung','Auf diesem Gerät nicht eingerichtet')],
   ['Schlüssel melder-app',()=>schluessel('appkey','ebay-melder','Auf diesem Gerät nicht eingesetzt')],
   ['Schlüssel melder-wecker',async()=>bis(new Date('WECKER_BIS'))]
@@ -1860,7 +1876,7 @@ seite = [
     "<meta name='robots' content='noindex'>",
     "<meta name='viewport' content='width=device-width, initial-scale=1'>",
     # vom Startbildschirm geöffnet: einmal mit "Heute" beginnen, danach bleibt jeder Reiter frei wählbar
-    "<script>try{if(navigator.standalone&&!sessionStorage.getItem('gestartet')&&!location.hash)"
+    "<script>try{if(navigator.standalone&&!sessionStorage.getItem('gestartet')&&!location.hash&&!location.search.includes('suche='))"
     "{sessionStorage.setItem('gestartet','1');location.replace('heute.html');}}catch(e){}</script>"
     if os.path.exists("heute.html") else "",
     f"<title>{NAME}</title><style>{farbig(CSS)}</style>{KOPFZEILEN}{AUSSEHEN}",
@@ -2024,7 +2040,8 @@ with open("_site/index.html", "w", encoding="utf-8") as f:
     f.write("\n".join(seite))
 WACHE = waechter_stand()
 with open("_site/version.json", "w", encoding="utf-8") as f:
-    json.dump({"v": BAU, "p": (preise or {}).get("stand", ""), **WACHE}, f)
+    json.dump({"v": BAU, "p": (preise or {}).get("stand", ""),
+               "n": neuheiten.lade_vorbestellungen()[1], **WACHE}, f)
 with open("_site/stand.json", "w", encoding="utf-8") as f:
     json.dump(stand, f)
 
@@ -2147,7 +2164,7 @@ def heute_daten():
     return {"deals": sorted(deals.values(), key=lambda x: x["g"] - x["c"])[:4],
             "neu": sorted(neue, key=lambda x: -x["z"]), "ende": sorted(bald, key=lambda x: x["e"])[:8],
             "auf": sprung(woche["auf"]), "ab": sprung(woche["ab"]),
-            "termine": [{k: x[k] for k in "tfn"} for x in m["termine"] if not x["o"]][:4], "zeit": BAU, **WACHE}
+            "termine": [{k: x[k] for k in "tfn"} for x in m["termine"] if not x["o"]][:4], "vor": neuheiten.beste(m["vor"])[:3], "zeit": BAU, **WACHE}
 
 
 if os.path.exists("_site/heute.html"):

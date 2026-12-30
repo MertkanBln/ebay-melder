@@ -6,7 +6,7 @@ Großer Fehler:  Set, Produkt oder Pokémon ist falsch geschrieben, oder es sind
 import json
 import re
 
-from gemeinsam import SETS
+from gemeinsam import SETS, neue_sets, varianten
 
 PRODUKT = """Kollektion Collection Display Trainer Booster Boosterbundle Premium Deutsch Sammelkarten
 Karmesin Purpur Schwert Schild Celebration Violet Scarlet Sword Shield Originalverpackt Versiegelt
@@ -149,6 +149,12 @@ VERTIPPER = {
     "Glurak": "Glurack Gluark Glurk", "Pikachu": "Pickachu Pikatchu Pikachuu",
     "Charizard": "Charizad Charizrad Charzard", "Rayquaza": "Raquaza Rayquasa",
 }
+for _s in neue_sets():  # neue Sets bekommen automatisch ein paar typische Vertipper
+    for _w in re.findall(r"[^\W\d_]{6,}", _s["de"]):
+        if _w not in VERTIPPER:
+            _v = [v for v in varianten(_w)[:4] if _grund(v) not in WORTE and _grund(v) not in ECHT and not _beugung(_grund(v))]
+            if _v:
+                VERTIPPER[_w] = " ".join(_v)
 MEHR_POKEMON = "Pokmeon Pokemom Pokemonn Pokenon Poekmon Pokimon Pokeom".split()
 WARE = "(Display,Booster,Box,Tin)"
 VERSIEGELT = re.compile(r"display|boost|bost|box|\btins?\b|bundle|blister|[ck]ol+[a-z]*[kc][a-z]*n\b|premium|ttb|etb", re.I)

@@ -34,6 +34,7 @@ h2 a{color:#ffcb05;font-size:15px;font-weight:600;text-decoration:none;padding:8
 .li>:first-child{border-top:0}
 .re{flex:none;text-align:right;font-size:17px;font-weight:700;font-variant-numeric:tabular-nums}
 .re small{display:block;margin-top:2px;font-size:13px;font-weight:600}
+.ue{color:#ffb74d}
 .ab{color:#ff8a80}
 .auf{color:#7fd6a8}
 .tag{flex:none;width:52px;padding:7px 0;border-radius:12px;background:#1f2533;text-align:center;font-size:20px;font-weight:800;line-height:1.05}
@@ -70,7 +71,7 @@ function bild(f){
 function link(u,klasse){const a=neu('a',klasse);a.href=u;if(u.startsWith('http')){a.target='_blank';a.rel='noopener';}return a;}
 
 // --- Beste Deals ---
-kopf('🔥 Beste Deals','markt.html'+V,'Alle Preise');
+kopf('🔥 Beste Deals','markt.html'+V+'#guenstig','Alle Preise');
 const D=H.deals||[];
 if(!D.length) box.append(neu('p','leer','Gerade ist nichts mindestens 20 % unter Cardmarket. Sobald sich das ändert, steht es hier.'));
 else{
@@ -116,13 +117,26 @@ if(E.length){
   });
   box.append(l);
 }
+// --- Vorbestellen ---
+const O=H.vor||[];
+if(O.length){
+  kopf('📦 Vorbestellen','markt.html'+V+'#vorbestellen','Alle Shops');
+  const l=neu('div','li');
+  O.forEach(x=>{
+    const a=link('markt.html'+V+'#vorbestellen'), m=neu('div','m'), r=neu('div','re',euro(x.p)), d=Math.round((x.p-x.uvp)*100)/100;
+    m.append(neu('b','',x.s+' '+x.n),neu('small','',x.h+(x.d?' · gesehen am '+new Date(x.d+'T12:00').toLocaleDateString('de-DE',{day:'numeric',month:'numeric'}):'')));
+    if(x.uvp) r.append(neu('small',d>0?'ue':'gu',d?euro(Math.abs(d))+(d>0?' über UVP':' unter UVP'):'genau UVP'));
+    a.append(m,r);l.append(a);
+  });
+  box.append(l);
+}
 // --- Preissprünge ---
 const S=(H.auf||[]).slice(0,2).concat((H.ab||[]).slice(0,2));
 if(S.length){
-  kopf('Preissprünge','markt.html'+V,'Trends');
+  kopf('Preissprünge','markt.html'+V+'#trends','Trends');
   const l=neu('div','li');
   S.forEach(x=>{
-    const a=link('markt.html'+V), m=neu('div','m'), r=neu('div','re',euro(x.c));
+    const a=link('markt.html'+V+'#trends'), m=neu('div','m'), r=neu('div','re',euro(x.c));
     m.append(neu('b','',x.n),neu('small','',x.a));
     r.append(neu('small',x.p>0?'auf':'ab',(x.p>0?'▲ ':'▼ ')+Math.abs(x.p).toLocaleString('de-DE')+' %'));
     a.append(m,r);l.append(a);
@@ -133,17 +147,17 @@ if(S.length){
 const heute=new Date(jetzt.getFullYear(),jetzt.getMonth(),jetzt.getDate());
 const T=(H.termine||[]).map(x=>({...x,d:new Date(x.t+'T00:00')})).filter(x=>x.d>=heute).slice(0,2);
 if(T.length){
-  kopf('Nächste Termine','markt.html'+V,'Alle');
+  kopf('Nächste Termine','markt.html'+V+'#termine','Alle');
   const l=neu('div','li');
   T.forEach(x=>{
-    const z=link('markt.html'+V), t=neu('div','tag',x.d.getDate()), m=neu('div','m'), n=Math.round((x.d-heute)/864e5);
+    const z=link('markt.html'+V+'#termine'), t=neu('div','tag',x.d.getDate()), m=neu('div','m'), n=Math.round((x.d-heute)/864e5);
     t.append(neu('small','',x.d.toLocaleDateString('de-DE',{month:'short'}).replace('.','')));
     m.append(neu('b','',x.n),neu('small','',(n==0?'heute':n==1?'morgen':'in '+n+' Tagen')+(x.f?'':' · noch unsicher')));
     z.append(t,m);l.append(z);
   });
   box.append(l);
 }
-if(H.zeit) box.append(neu('p','fu','Angebote von '+new Date(H.zeit*1000).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr. Preise mit Versand. Cardmarket-Preise gelten für alle Sprachen zusammen.'));
+if(H.zeit) box.append(neu('p','fu','Angebote von '+new Date(H.zeit*1000).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr. Preise mit Versand, beim Vorbestellen ohne. Cardmarket-Preise gelten für alle Sprachen zusammen.'));
 </script>
 </body>
 </html>

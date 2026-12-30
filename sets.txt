@@ -1,0 +1,5 @@
+# Neue Sets, eine Zeile pro Set. Daraus lernt DealBär den deutschen Namen für
+# Katalog, Preisvergleich, Günstig und Tippfehler-Suche.
+# Englisch | Deutsch | Erscheint (2027-02-06, oder 2027-05 wenn der Tag offen ist) | Suchwort
+# Das Suchwort ist das eine Wort, an dem man das Set in deutschen Titeln erkennt.
+Flowing Fists | Flinke Fäuste | 2027-02-06 | Fäuste

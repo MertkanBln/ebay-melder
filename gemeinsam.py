@@ -36,6 +36,11 @@ def wunschpreise():
     return grenzen
 
 
+def wortform(text):
+    text = re.sub(r"[^a-z0-9äöüß]+", " ", text.lower().replace("é", "e"))
+    return f" {text.strip()} "
+
+
 # --- Welches Cardmarket-Produkt ist ein eBay-Angebot? Im Zweifel lieber keins ---
 SETS = {
     "obsidian flammen": "obsidian flames", "entwicklungen in paldea": "paldea evolved",
@@ -61,6 +66,35 @@ SETS = {
     "karmesin purpur": "scarlet violet", "schwert schild": "sword shield",
     "sonne mond": "sun moon",
 }
+
+
+def neue_sets(pruefen=False, datei="sets.txt"):
+    """Neue Sets aus sets.txt: [{en, de, tag, wort}]. Mit pruefen=True: Liste der Fehler"""
+    liste, fehler = [], []
+    try:
+        with open(datei, encoding="utf-8-sig") as f:
+            zeilen = f.read().splitlines()
+    except (OSError, UnicodeDecodeError):
+        return ["sets.txt fehlt"] if pruefen else []
+    for nr, zeile in enumerate(zeilen, 1):
+        if not zeile.strip() or zeile.startswith("#"):
+            continue
+        teile = [t.strip() for t in zeile.split("|")]
+        # Namen müssen eindeutig sein: Ein einzelnes Allerweltswort würde fremde Titel treffen
+        gut = (len(teile) == 4 and all(re.fullmatch(r"[\w’'&\- ]{4,40}", t) for t in teile[:2])
+               and len(wortform(teile[0]).strip()) >= 6 and len(wortform(teile[1]).strip()) >= 6
+               and re.fullmatch(r"20\d\d-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?", teile[2])
+               and re.fullmatch(r"[A-Za-zÄÖÜäöüß0-9]{3,20}", teile[3])
+               and wortform(teile[3]) in wortform(teile[1]))
+        if not gut:
+            fehler.append(f"sets.txt Zeile {nr} stimmt nicht")
+            continue
+        liste.append({"en": teile[0], "de": teile[1], "tag": teile[2], "wort": teile[3]})
+    return fehler if pruefen else liste
+
+
+for _s in neue_sets():  # bekannte Sets behalten ihren Eintrag
+    SETS.setdefault(wortform(_s["de"]).strip(), wortform(_s["en"]).strip())
 REIHEN = ("scarlet violet", "sword shield", "sun moon")
 FIGUREN = {"simsala": "alakazam", "baojian": "chien pao", "eisenhals": "iron jugulis",
            "despotar": "tyranitar", "liberlo": "cinderace", "gortrom": "rillaboom",
@@ -75,11 +109,6 @@ UNSICHER = re.compile(
     r"auswahl|wählen|choose|leer\w*|empty|japan\w*|jp|korean\w*|korea|chines\w*|china|thai\w*|"
     r"indones\w*|coin|münze|promo only|einzel\w*|beschädigt\w*|damaged|geöffnet\w*|opened|proxy|"
     r"acryl\w*|schutz\w*|hülle\w*|halb\w*|half)\b", re.IGNORECASE)
-
-
-def wortform(text):
-    text = re.sub(r"[^a-z0-9äöüß]+", " ", text.lower().replace("é", "e"))
-    return f" {text.strip()} "
 
 
 def namen_liste(preise):
