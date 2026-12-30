@@ -51,9 +51,12 @@ LETZTE = {}  # Ergebnis des letzten Laufs, auch für den Bereich Günstig
 
 
 def kennung(eintrag):
-    """Kurzform für Listen: 123 = Bild 123, "d123" = eigenes deutsches Bild, sonst 123"""
+    """Kurzform für Listen: 123 = englisches Bild 123, "d123" = eigenes deutsches Bild,
+    "b456" = deutsches Bild des Boosters mit der Cardmarket-Nummer 456"""
     if not eintrag:
         return 0
+    if len(eintrag) > 4:
+        return f"b{eintrag[4]}"
     return f"d{eintrag[0] or ''}" if len(eintrag) > 3 else eintrag[0]
 
 
@@ -67,6 +70,18 @@ def deutsche(bilder, ordner="produktbilder"):
         if n.isdigit():
             alt = bilder.get(int(n)) or [0]
             bilder[int(n)] = [0 if len(alt) > 2 else alt[0], alt[1] if len(alt) > 1 else "", 0, 1]
+
+
+def booster_bilder(bilder, preise, arten):
+    """Displays und Bundles ohne deutsches Bild zeigen den deutschen Booster, der drin ist"""
+    from katalog import set_teil
+    satz = {p[0]: set_teil(p[1], arten[p[0]]).strip().lower() for p in preise["p"]
+            if arten.get(p[0]) in ("booster", "d36", "d18", "bundle")}
+    booster = {satz[n]: n for n, k in arten.items() if k == "booster" and len(bilder.get(n) or []) > 3}
+    for n, k in arten.items():
+        if k in ("d36", "d18", "bundle") and len(bilder.get(n) or []) < 4 and satz.get(n) in booster:
+            alt = bilder.get(n) or [0]
+            bilder[n] = [alt[0], alt[1] if len(alt) > 1 else "", alt[2] if len(alt) > 2 else 0, 0, booster[satz[n]]]
 
 
 def lade(preise, arten, abruf, seite, pause=0.3):
@@ -96,9 +111,11 @@ def lade(preise, arten, abruf, seite, pause=0.3):
         if k == "d18" and n not in bilder and g in bilder:
             bilder[n] = [bilder[g][0], "", 1]
     deutsche(bilder)
+    booster_bilder(bilder, preise, arten)
     LETZTE.clear()
     LETZTE.update(bilder)
-    print("Deutsche Bilder:", sum(len(b) > 3 for b in bilder.values()))
+    print("Deutsche Bilder:", sum(len(b) > 3 and b[3] for b in bilder.values()),
+          "dazu mit deutschem Booster:", sum(len(b) > 4 for b in bilder.values()))
     print("Produktbilder:", sum(n in bilder for n in arten), "von", len(arten))
     return bilder
 

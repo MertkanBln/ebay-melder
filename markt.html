@@ -24,6 +24,9 @@ h2{margin:20px 2px 8px;font-size:18px}
 .bi{flex:none;position:relative;display:grid;place-items:center;overflow:hidden;width:52px;height:52px;border-radius:11px;background:rgba(255,203,5,.11)}
 .bi img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;padding:3px;background:#fffffe}
 .bi svg{width:34px;height:34px}
+.ml{position:absolute;right:2px;bottom:2px;padding:1px 3px;border-radius:6px;background:#ffcb05;color:#111;font-size:10px;font-weight:800;line-height:1.3}
+.bi.mb img{object-position:4px 50%}
+.fo .ml{right:14px;bottom:14px;padding:4px 11px;border-radius:11px;font-size:22px}
 .fo{position:relative;display:grid;place-items:center;height:232px;margin-top:14px;overflow:hidden;border-radius:18px;background:rgba(255,203,5,.09)}
 .fo svg{width:92px;height:92px}
 .fo img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;padding:12px;background:#fffffe}
@@ -197,31 +200,35 @@ const TCG=(n,gr)=>'https://tcgplayer-cdn.tcgplayer.com/product/'+n+(gr?'_in_1000
 // 'd123': eigenes deutsches Pressebild, dahinter das englische als Ersatz
 function quellen(nr,f,gr){
   if(!f) return [];
+  if(String(f)[0]=='b') return (gr?[]:['produktbilder/k/'+f.slice(1)+'.webp']).concat('produktbilder/'+f.slice(1)+'.webp');
   const de=String(f)[0]=='d', n=de?String(f).slice(1):f;
   return (de?(gr?[]:['produktbilder/k/'+nr+'.webp']).concat('produktbilder/'+nr+'.webp'):[]).concat(n?(gr?[TCG(n,1),TCG(n)]:[TCG(n)]):[]);
 }
 // Testansicht markt.html?fotos: ohne deutsches Pressebild erst das Foto vom günstigsten deutschen eBay-Angebot
 const FOTOS=new URLSearchParams(location.search).has('fotos');
 const ebayFoto=(nr,f)=>{
-  if(!FOTOS||String(f)[0]=='d') return '';
+  if(!FOTOS||/^[db]/.test(f)) return '';
   const x=angebotFuer(nr);
   return x&&x.f&&!x.w?x.f:'';
 };
 const listenBild=(nr,f)=>{const e=ebayFoto(nr,f);return (e?[e]:[]).concat(quellen(nr,f));};
-function bild(quellen,art,klasse){
+// Schild auf dem Booster-Bild: so viele stecken im Display oder Bundle
+const MAL={d36:'36×',d18:'18×',bundle:'6×'};
+function bild(quellen,art,klasse,mal){
   const b=neu('div',klasse);
   b.innerHTML=SYM[art];b.setAttribute('aria-hidden','true');
   if(quellen.length){
     const i=neu('img');
     let n=0;
     i.alt='';i.loading='lazy';i.decoding='async';
-    i.onerror=()=>{if(++n<quellen.length) i.src=quellen[n];else{i.remove();if(b.fehlt) b.fehlt();}};
+    i.onerror=()=>{if(++n<quellen.length) i.src=quellen[n];else{i.remove();if(b.querySelector('.ml')) b.querySelector('.ml').remove();if(b.fehlt) b.fehlt();}};
     i.src=quellen[0];b.append(i);
+    if(mal&&MAL[art]){b.classList.add('mb');b.append(neu('span','ml',MAL[art]));}
   }
   return b;
 }
 function fotoFeld(box,p,nr){
-  const f=p.f, art=artVon(p.a), de=f&&f[3], e=ebayFoto(nr,de?'d':0);
+  const f=p.f, art=artVon(p.a), de=f&&f[3], bo=f&&f[4], e=ebayFoto(nr,de?'d':bo?'b':0);
   if(e){
     const x=angebotFuer(nr), b=bild([e.replace(/s-l\d+\./,'s-l500.'),e].concat(f?quellen(nr,f[0],1):[]),art,'fo'), q=neu('div','fq'), l=neu('a','','Zum Angebot ›');
     l.href=x.u;l.target='_blank';l.rel='noopener';
@@ -229,10 +236,10 @@ function fotoFeld(box,p,nr){
     box.append(b,q);
     return;
   }
-  const b=bild(f?quellen(nr,de?'d'+(f[0]||''):f[0],1):[],art,'fo'+(f?'':' ohne'));
+  const b=bild(f?quellen(nr,bo?'b'+bo:de?'d'+(f[0]||''):f[0],1):[],art,'fo'+(f?'':' ohne'),bo);
   box.append(b);
   if(!f) return;
-  const q=neu('div','fq'), t=neu('span','',de?'Offizielles Produktbild, deutsche Ausgabe':f[2]?'Bild zeigt das 36er Display, englische Ausgabe':'Original-Produktbild, englische Ausgabe');
+  const q=neu('div','fq'), t=neu('span','',bo?'Bild zeigt den Booster, davon '+(MAL[art]||'').replace('×','')+' Stück enthalten':de?'Offizielles Produktbild, deutsche Ausgabe':f[2]?'Bild zeigt das 36er Display, englische Ausgabe':'Original-Produktbild, englische Ausgabe');
   q.append(t);
   if(f[1]&&!de){
     const l=neu('a','','Deutsche Ausgabe ›');
@@ -270,7 +277,7 @@ function zeile(x,k,sieger){
   if(sieger) m.prepend(neu('span','ga',ARTNAME[k]));
   re.append(neu('b','',eur(x.g)));
   if(x.b>1) re.append(neu('small','',eur(x.g/x.b)+' je Booster'));
-  z.append(bild(FOTOS&&x.f&&String(x.o)[0]!='d'?[x.f,...quellen(x.nr,x.o)]:[...quellen(x.nr,x.o),...(x.f?[x.f]:[])],k,'bi'),m,re);
+  z.append(bild(FOTOS&&x.f&&!/^[db]/.test(x.o)?[x.f,...quellen(x.nr,x.o)]:[...quellen(x.nr,x.o),...(x.f?[x.f]:[])],k,'bi',String(x.o)[0]=='b'),m,re);
   return z;
 }
 function waehle(k){
@@ -455,7 +462,7 @@ async function katalog(){
     if(klein) m.append(neu('small','',klein));
     re.append(neu('b','',euro(p[3])));
     if(p[5]>1) re.append(neu('small','',euro(p[3]/p[5])+' je Booster'));
-    z.append(bild(listenBild(p[0],p[8]),K.s[p[2]],'bi'),m,re);
+    z.append(bild(listenBild(p[0],p[8]),K.s[p[2]],'bi',String(p[8])[0]=='b'),m,re);
     li.append(z);
   });
   if(l.length>menge){
@@ -478,7 +485,7 @@ async function oeffne(p,knopf,artname){
   }
   // ohne Verbindung wenigstens Name und Preis zeigen
   const da=!!M.p[nr];
-  if(!da) M.p[nr]={n:p[1],a:artname||K.a[p[2]],c:artname?0:p[3],k:[],i:[],b:p[5],e:'',f:p[8]?[+String(p[8]).replace('d','')||0,'',0,String(p[8])[0]=='d'?1:0]:0};
+  if(!da) M.p[nr]={n:p[1],a:artname||K.a[p[2]],c:artname?0:p[3],k:[],i:[],b:p[5],e:'',f:p[8]?[+String(p[8]).replace(/^d/,'')||0,'',0,String(p[8])[0]=='d'?1:0].concat(String(p[8])[0]=='b'?[+p[8].slice(1)]:[]):0};
   zeigProdukt(nr,'30');
   if(!da) delete M.p[nr];
 }

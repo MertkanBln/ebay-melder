@@ -210,9 +210,9 @@ def baue(preise, abruf, seite, suche, minuten, zeilen, treffer, zeit):
     extra = aus_amazon(zeilen, treffer) if treffer else []
     for x in alt["sets"] + extra:  # Original-Produktbild, wenn es genau dieses Produkt zeigt
         b = bilder.LETZTE.get(x["nr"])
-        x["o"] = bilder.kennung(b) if b and not (len(b) > 2 and b[2]) else 0
+        x["o"] = bilder.kennung(b) if b and (len(b) > 4 or not (len(b) > 2 and b[2])) else 0
     print("eBay-Fotos statt englischem Bild möglich:",
-          len({x["nr"] for x in alt["sets"] + extra if x["f"] and not x.get("w") and str(x["o"])[0] != "d"}))
+          len({x["nr"] for x in alt["sets"] + extra if x["f"] and not x.get("w") and str(x["o"])[0] not in "db"}))
     daten = {"f": 1, "zeit": alt["zeit"], "sets": alt["sets"],
              "extra": extra, "jetzt": zeit or int(time.time()),
              "k": REIHENFOLGE}
