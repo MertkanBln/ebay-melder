@@ -98,7 +98,16 @@ def ebay_rest():
                 if x["name"] == "buy.browse" for r in x["rates"]][0]
         ende = datetime.fromisoformat(rate["reset"].replace("Z", "+00:00"))
         stunden = min(24, max(0, (ende - datetime.now(timezone.utc)).total_seconds() / 3600))
-        return int(rate["remaining"]), stunden
+        uebrig = int(rate["remaining"])
+        # Nach dem Tageswechsel bleibt eBays Zähler manchmal stehen: dann zählt der Wächter mit
+        wacht = waechter_roh()
+        if wacht.get("geschaetzt") and time.time() - wacht["zeit"] < 1800:
+            print("eBay-Zähler hängt bei", uebrig, "- der Wächter rechnet selbst")
+            uebrig = int(wacht["uebrig"])
+        elif 5000 - uebrig > 400 + (24 - stunden) * 400:
+            print("eBay-Zähler hängt bei", uebrig, "- vorsichtig geschätzt")
+            uebrig = int(5000 - (24 - stunden) * 200)
+        return uebrig, stunden
     except Exception as fehler:  # nur zur Vorsorge, darf nie stören
         print("eBay-Limit unbekannt:", repr(fehler)[:100])
         return None
@@ -109,19 +118,23 @@ def waechter_an():
     return bool(os.environ.get("WAECHTER_URL", "").strip())
 
 
-def waechter_stand():
-    """Lebenszeichen des Wächters für 'Läuft alles?': {'w': Zeit, 'wt': Minuten} oder {}.
-    Die Adresse selbst bleibt geheim, sie steht nie auf der Seite."""
+def waechter_roh():
+    """stand.json des Wächters oder {}. Die Adresse selbst bleibt geheim, sie steht nie auf der Seite."""
     adresse = os.environ.get("WAECHTER_URL", "").strip().rstrip("/")
-    if not adresse:
-        return {}
     try:
-        a = abruf(("" if "://" in adresse else "https://") + adresse + f"/stand.json?t={int(time.time())}",
-                  kopf={"User-Agent": "DealBaer/1.0"})
-        return {"w": int(a["zeit"]), "wt": int(a["takt"])}
+        return abruf(("" if "://" in adresse else "https://") + adresse + f"/stand.json?t={int(time.time())}",
+                     kopf={"User-Agent": "DealBaer/1.0"}) if adresse else {}
     except Exception as fehler:
         print("Wächter nicht erreichbar:", type(fehler).__name__)
-        return {"w": 0, "wt": 0}
+        return {}
+
+
+def waechter_stand():
+    """Lebenszeichen des Wächters für 'Läuft alles?': {'w': Zeit, 'wt': Minuten} oder {}"""
+    if not waechter_an():
+        return {}
+    a = waechter_roh()
+    return {"w": int(a.get("zeit") or 0), "wt": int(a.get("takt") or 0)}
 
 
 def tempo(rest, suchen):
@@ -130,8 +143,8 @@ def tempo(rest, suchen):
     if rest is None:
         return 180 if suchen <= 8 else 0
     uebrig, stunden = rest
-    # Mit Wächter: tagsüber jede Minute, nachts alle 5 Minuten, der Melder nur noch als Reserve
-    pushs = 145 if waechter_an() else 13 * suchen + 50
+    # Mit Wächter: möglichst jede Minute, der Melder nur noch als Reserve
+    pushs = 165 if waechter_an() else 13 * suchen + 50
     if uebrig < stunden * pushs + 100:
         return 0
     return 45 if uebrig > stunden * (pushs + 65) + 200 else 165

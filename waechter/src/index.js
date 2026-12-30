@@ -6,6 +6,8 @@ const ROH = 'https://raw.githubusercontent.com/MertkanBln/ebay-melder/main/';
 const EBAY = 'https://api.ebay.com/';
 const HOECHSTENS = 10;        // Pushs auf einmal
 const SCHLAF = [1, 6];        // in diesen Stunden stellt kaum jemand etwas ein
+const LIMIT = 5000;           // eBay-Abfragen am Tag
+const ANDERE = 70;            // geschätzte Abfragen je Stunde außerhalb des Wächters
 const RESERVE = 50;           // Abfragen je Stunde für Webseite und Reserve-Melder
 
 // ---------- Suchen ----------
@@ -198,13 +200,28 @@ const schlaeft = (ruhe, ms) => { const h = Math.floor(berlin(ms) / 60); return (
 
 /** Minuten bis zur nächsten Suche: so schnell wie möglich, ohne das Tageslimit zu reißen */
 export function takt(rest, suchen, ruhe, ms) {
-  if (schlaeft(ruhe, ms)) return 5;
-  if (!rest) return 2;
+  if (istRuhe(ruhe, ms)) return 5;
+  if (!rest) return schlaeft(ruhe, ms) ? 5 : 2;
   let wach = 0;
   const stunden = Math.max(0, (rest.bis - ms) / 36e5);
+  // nachts nur dann jede Minute, wenn es bis zur neuen Zählung für alles reicht
+  if (schlaeft(ruhe, ms)) return rest.uebrig - 100 - stunden * RESERVE >= stunden * 60 * suchen ? 1 : 5;
   for (let h = 0; h < stunden; h += 0.5) if (!schlaeft(ruhe, ms + h * 36e5)) wach += Math.min(0.5, stunden - h);
   const frei = rest.uebrig - 100 - stunden * RESERVE - (stunden - wach) * 12 * suchen;
   return [1, 2, 3, 5, 10].find(m => frei >= wach * (60 / m) * suchen) || 15;
+}
+
+/** eBays Zähler bleibt manchmal nach dem Tageswechsel stehen. Dann wird selbst gerechnet.
+    alt = letzter hängender Stand {wert, bis}, eigene = Suchen des Wächters an diesem eBay-Tag */
+export function echterRest(roh, alt, eigene, ms) {
+  if (roh?.uebrig == null || !roh.bis) return { rest: null, haengt: null };
+  const h = Math.min(24, Math.max(0, 24 - (roh.bis - ms) / 36e5));
+  const unmoeglich = LIMIT - roh.uebrig > 400 + h * 400; // so viel kann heute noch nicht verbraucht sein
+  const steht = alt && alt.wert == roh.uebrig && Math.abs(alt.bis - roh.bis) < 36e5;
+  const selbst = Math.max(0, Math.round(LIMIT - eigene - h * ANDERE));
+  const zuviel = roh.uebrig > selbst + 700; // hängt zu weit oben, würde das Limit reißen
+  if (!unmoeglich && !steht && !zuviel) return { rest: roh, haengt: null };
+  return { rest: { bis: roh.bis, uebrig: selbst }, haengt: { wert: roh.uebrig, bis: roh.bis } };
 }
 
 // ---------- Speicher ----------
@@ -313,10 +330,25 @@ async function pruefe(env, db, jetzt) {
     M.rest = r ? { ...r, um: jetzt } : { um: jetzt };
     await merke(db, 'rest', M.rest);
   }
-  const minuten = takt(M.rest.uebrig == null ? null : M.rest, plan.length, K.ruhe, jetzt);
+  // eigene Suchen seit eBays Tageswechsel mitzählen, beim allerersten Mal vorsichtig schätzen
+  const bis = M.rest.bis || M.zaehler?.bis || 0;
+  let zaehler = M.zaehler;
+  if (!zaehler) zaehler = { bis, n: bis ? Math.round(Math.min(24, Math.max(0, 24 - (bis - jetzt) / 36e5)) * 60 * plan.length) : 0 };
+  else if (Math.abs(zaehler.bis - bis) > 36e5) zaehler = { bis, n: 0 };
+  zaehler.n += plan.length;
+  await merke(db, 'zaehler', zaehler);
+  const { rest, haengt } = echterRest(M.rest, M.haengt, zaehler.n, jetzt);
+  if (JSON.stringify(haengt) != JSON.stringify(M.haengt ?? null)) await merke(db, 'haengt', haengt);
+  // Sagt eBay selbst "zu viele Abfragen", gilt eine halbe Stunde lang der langsame Takt
+  let minuten = M.sperre > jetzt ? 15 : takt(rest, plan.length, K.ruhe, jetzt);
 
   let fehler = '';
-  const antworten = await Promise.all(plan.map(p => suche(token, p.q).catch(f => { fehler = f.message; if (f.code == 401) M.weg = 1; return null; })));
+  const antworten = await Promise.all(plan.map(p => suche(token, p.q).catch(f => { fehler = f.message; if (f.code == 401) M.weg = 1; if (f.code == 429) M.zuviel = 1; return null; })));
+  if (M.zuviel) {
+    minuten = 15;
+    await merke(db, 'sperre', String(jetzt + 30 * 60000));
+    await merke(db, 'naechste', String(jetzt + minuten * 60000));
+  }
   if (M.weg) await merke(db, 'token', { bis: 0 });
   if (antworten.every(a => !a)) throw new Error(fehler);
 
@@ -371,7 +403,7 @@ async function pruefe(env, db, jetzt) {
     await merke(db, 'putzen', String(jetzt));
   }
   await merke(db, 'naechste', String(jetzt + minuten * 60000));
-  await merke(db, 'stand', { zeit: Math.floor(jetzt / 1000), takt: minuten, suchen: plan.length, uebrig: M.rest.uebrig ?? null, fehler });
+  await merke(db, 'stand', { zeit: Math.floor(jetzt / 1000), takt: minuten, suchen: plan.length, uebrig: rest?.uebrig ?? null, geschaetzt: !!haengt, fehler });
   return `${neu.length} neu, ${gesendet} gemeldet, ${erste} gemerkt, alle ${minuten} Min${fehler ? ', ' + fehler : ''}`;
 }
 
