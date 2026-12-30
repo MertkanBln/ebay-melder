@@ -104,6 +104,7 @@ export function cmProdukt(titel, R) {
   for (const [d, e] of Object.entries({ ...R.sets, ...R.figuren })) t = alle(t, ` ${d} `, ` ${e} `);
   t = alle(alle(t, ' karmesin und purpur ', ' scarlet violet '), ' schwert und schild ', ' sword shield ');
   t = alle(alle(t, ' kollektion ', ' collection '), ' knockout ', ' knock out ');
+  t = alle(t, ' tinbox ', ' tin box ');
   const hat = w => t.includes(` ${w} `);
   if (hat('knock out') && hat('collection')) {
     if (hat('display') || hat('karton')) return null;

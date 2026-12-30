@@ -97,7 +97,7 @@ def cm_produkt(titel, CM_NAMEN):
     for deutsch, englisch in {**SETS, **FIGUREN}.items():
         t = t.replace(f" {deutsch} ", f" {englisch} ")
     t = t.replace(" karmesin und purpur ", " scarlet violet ").replace(" schwert und schild ", " sword shield ")
-    t = t.replace(" kollektion ", " collection ").replace(" knockout ", " knock out ")
+    t = t.replace(" kollektion ", " collection ").replace(" knockout ", " knock out ").replace(" tinbox ", " tin box ")
     if " knock out " in t and " collection " in t:
         if " display " in t or " karton " in t:
             return None  # ganzer Karton mit mehreren Stück
