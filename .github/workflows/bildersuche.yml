@@ -1,0 +1,43 @@
+name: Bildersuche
+
+on:
+  workflow_dispatch:
+    inputs:
+      stand:
+        type: choice
+        options: [an, aus]
+        required: true
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: bildersuche
+
+jobs:
+  schalten:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - env:
+          STAND: ${{ inputs.stand }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import os
+          alt = open("bildersuche.txt", encoding="utf-8").read().splitlines() if os.path.exists("bildersuche.txt") else []
+          zeilen = [z for z in alt if z.startswith("#")] + ["an" if os.environ["STAND"] == "an" else "aus"]
+          open("bildersuche.txt", "w", encoding="utf-8").write("\n".join(zeilen) + "\n")
+          PY
+          git config user.name "melder"
+          git config user.email "melder@users.noreply.github.com"
+          git add bildersuche.txt
+          git diff --cached --quiet || git commit -m "Bildersuche umgeschaltet"
+          for i in 1 2 3 4 5; do
+            git pull --rebase && git push && break
+            sleep 3
+          done
+          gh workflow run uebersicht.yml

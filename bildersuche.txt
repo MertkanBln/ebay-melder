@@ -1,0 +1,3 @@
+# Bildersuche: findet Angebote zu deinen Produkten auch ueber das Foto
+# an oder aus, umgeschaltet wird in der App unter Einstellungen
+an

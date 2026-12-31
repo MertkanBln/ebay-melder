@@ -11,6 +11,7 @@ import urllib.request
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
+import fotosuche
 import neuheiten
 import tippfehler as tipp
 from gemeinsam import (TIPP_ALLGEMEIN, TIPP_NAME, TIPP_WORTE, berichtigt, cm_produkt,
@@ -256,6 +257,8 @@ def beschreibe(name, a):
     text = f"{a['title']}\n{zeile}\n{art}"
     if a.get("_richtig"):
         titel = f"✏️ {titel}"
+    if a.get("_bild"):
+        titel = f"📷 {titel.removeprefix('✏️ ')}"
     vergleich = cm_vergleich(a)
     if vergleich:
         cm, gesamt, deal = vergleich
@@ -270,6 +273,8 @@ def beschreibe(name, a):
     if a.get("_fehler"):
         text += (f"\n✏️ {'Großer' if tipp.gross(a['_fehler']) else 'Kleiner'} Fehler: "
                  + ", ".join(f"{f} → {r}" for f, r in a["_fehler"]))
+    if a.get("_bild"):
+        text += "\n📷 Per Bild gefunden"
     if land:
         text += f"\n📍 {LAENDER.get(land, land)}"
     return titel, text
@@ -398,6 +403,49 @@ def tippfehler_suchen():
     stand["tipp_zeit"] = int(time.time())
 
 
+def bilder_suchen():
+    """Alle 15 Minuten: Angebote zu den Produkten, die eBay nur über das Foto findet"""
+    if not fotosuche.reicht(UEBRIG):
+        print("Bildersuche wartet, eBay-Abfragen sind knapp:", UEBRIG)
+        return
+    kopf = {"Authorization": "Bearer " + token, "X-EBAY-C-MARKETPLACE-ID": "EBAY_DE",
+            "X-EBAY-C-ENDUSERCTX": "contextualLocation=country%3DDE%2Czip%3D10115"}
+    produkte = {}
+    for name, begriff, link in PRODUKTE:
+        p = produkte.setdefault(name.replace("Knockout", "Knock Out"), {"name": name, "b": [], "l": "", "t": []})
+        p["b"].append(begriff)
+        p["l"] = p["l"] or link.rsplit("/", 1)[-1].replace("-", " ")
+        p["t"] += VORLAGEN.get(begriff, [])
+    bekannt, dabei, nr, funde = set(stand.get("fotosuchen", [])), [], stand.get("foto_nr", 0), 0
+    for schluessel, p in produkte.items():
+        foto = fotosuche.vorlage(p["t"], unpassend, nr)
+        if not foto:
+            continue  # noch kein Angebot mit Foto da, beim nächsten Mal wieder versuchen
+        try:
+            sicher, _ = fotosuche.sortiere(fotosuche.suche(foto, kopf), p["b"], unpassend, set(gefunden), p["l"])
+        except (OSError, ValueError) as fehler:
+            print("Bildersuche übersprungen:", repr(fehler)[:80])
+            if getattr(fehler, "code", 0) == 429:
+                break
+            if schluessel in bekannt:
+                dabei.append(schluessel)
+            continue
+        dabei.append(schluessel)
+        for a in sicher:
+            gefunden.setdefault(a["itemId"], a)
+            if a["itemId"] in gesehen:
+                continue
+            gesehen.add(a["itemId"])
+            stand["ids"].append(a["itemId"])
+            funde += 1
+            if schluessel in bekannt and fotosuche.ist_neu(a):  # beim allerersten Mal nur merken
+                meldungen.append((p["name"], a))
+    stand["fotosuchen"] = sorted(set(dabei) | (bekannt & set(produkte)))
+    stand["foto_nr"] = (nr + 1) % 60
+    stand["foto_zeit"] = int(time.time())
+    print("Bildersuche:", len(dabei), "Produkte,", funde, "neu gefunden")
+
+
 def will_push(name, a):
     """Beachtet die Auswahl bei ＋ Produkt: alle, nur Deals oder kein Push"""
     modus = MODI.get(name, "deals" if name == TIPP_NAME else "alle")
@@ -411,13 +459,14 @@ def will_push(name, a):
     return True
 
 
+UEBRIG = None  # eBay-Abfragen laut Wächter
 GEDULD = 10 * 60  # so lange darf der Wächter brauchen, bevor der Melder selbst klingelt
 
 
 def lade_waechter():
     """(läuft, Nummern): Was hat der Wächter bei Cloudflare schon gemeldet?
     Ohne Adresse (Geheimnis WAECHTER_URL) oder ohne Lebenszeichen arbeitet der Melder wie immer allein."""
-    global GEDULD
+    global GEDULD, UEBRIG
     adresse = os.environ.get("WAECHTER_URL", "").strip().rstrip("/")
     if adresse and "://" not in adresse:
         adresse = "https://" + adresse
@@ -426,6 +475,8 @@ def lade_waechter():
     try:
         a = abruf(f"{adresse}/stand.json?t={int(time.time())}", kopf={"User-Agent": "DealBaer/1.0"})
         alter = time.time() - a["zeit"]
+        if alter < 1800:
+            UEBRIG = a.get("uebrig")
         if alter < a["takt"] * 60 + 240:
             if time.time() - stand.get("waechter", 0) > 3000:  # nicht bei jedem Lauf speichern
                 stand["waechter"] = int(time.time())
@@ -462,8 +513,10 @@ warte = {i: z for i, z in stand.get("warte", {}).items() if time.time() - z < 86
 # Läuft der Wächter, reicht als Reserve eine Prüfung pro Viertelstunde
 nur_reserve = (WACHT and not stand.get("nacht") and time.time() - stand.get("voll", 0) < 13 * 60
                and all(begriff in stand["suchen"] for _, begriff, _ in PRODUKTE))
+VORLAGEN = {}  # Suche: Treffer, daraus kommen die Fotos für die Bildersuche
 for name, begriff, _ in [] if nur_reserve else PRODUKTE:
     treffer = suche(token, begriff)
+    VORLAGEN[begriff] = treffer
     neue_suche = begriff not in stand["suchen"]
     if neue_suche:
         start.append(f"{name}: {len(treffer)}")
@@ -499,6 +552,12 @@ if (time.time() - stand.get("tipp_zeit", 0) > 3300
         tippfehler_suchen()
     except OSError as fehler:
         print("Tippfehler-Suche übersprungen:", fehler)
+if fotosuche.an() and VORLAGEN and (time.time() - stand.get("foto_zeit", 0) > fotosuche.ABSTAND
+                                    or stand.get("nacht") and not ist_ruhe()):  # für die Morgen-Zusammenfassung
+    try:
+        bilder_suchen()
+    except Exception as fehler:  # darf die normale Suche nie aufhalten
+        print("Bildersuche übersprungen:", repr(fehler)[:100])
 neu = len(meldungen)
 meldungen = [(name, a) for name, a in meldungen if will_push(name, a)]
 if ist_ruhe():

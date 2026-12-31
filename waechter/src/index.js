@@ -7,8 +7,8 @@ const EBAY = 'https://api.ebay.com/';
 const HOECHSTENS = 10;        // Pushs auf einmal
 const SCHLAF = [1, 6];        // in diesen Stunden stellt kaum jemand etwas ein
 const LIMIT = 5000;           // eBay-Abfragen am Tag
-const ANDERE = 70;            // geschätzte Abfragen je Stunde außerhalb des Wächters
-const RESERVE = 50;           // Abfragen je Stunde für Webseite und Reserve-Melder
+const ANDERE = 78;            // geschätzte Abfragen je Stunde außerhalb des Wächters
+const RESERVE = 70;           // Abfragen je Stunde für Webseite und Reserve-Melder
 
 // ---------- Suchen ----------
 export function leseProdukte(text) {

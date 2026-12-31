@@ -8,6 +8,7 @@ import markt
 import neuheiten
 import tippfehler as tipp
 from vergleich import vergleiche
+import fotosuche
 import gemeinsam
 from gemeinsam import (AMAZON, TIPP_ALLGEMEIN, TIPP_NAME, TIPP_WORTE, berichtigt, cm_produkt,
                        ist_deal, ist_neu, mit_auswahl, namen_liste, tippfehler)
@@ -36,6 +37,7 @@ def lade_wert(name, sonst=None):
 
 
 SUCHEN = lade_wert("SUCHEN", {})
+AUSBLENDEN = lade_wert("AUSBLENDEN", [])
 
 
 def lade_produkte():
@@ -144,7 +146,7 @@ def tempo(rest, suchen):
         return 180 if suchen <= 8 else 0
     uebrig, stunden = rest
     # Mit Wächter: möglichst jede Minute, der Melder nur noch als Reserve
-    pushs = 165 if waechter_an() else 13 * suchen + 50
+    pushs = 185 if waechter_an() else 13 * suchen + 50
     if uebrig < stunden * pushs + 100:
         return 0
     return 45 if uebrig > stunden * (pushs + 65) + 200 else 165
@@ -245,6 +247,56 @@ try:
 except Exception as fehler:  # darf die Seite nie aufhalten
     print("Tippfehler-Pakete übersprungen:", repr(fehler)[:120])
 
+AEHNLICH = {}  # Produkt: Angebote, bei denen nur das Foto passt
+
+
+def bilder_suchen():
+    """Bildersuche zu jedem Produkt. Der letzte Fund bleibt höchstens 5 Stunden (eBay erlaubt 6)."""
+    jetzt, arbeit = int(time.time()), {}
+    for name, begriff, link in lade_produkte():
+        x = arbeit.setdefault(name.replace("Knockout", "Knock Out"), [[], ""])
+        x[0].append(begriff)
+        x[1] = x[1] or link.rsplit("/", 1)[-1].replace("-", " ")
+    try:
+        alt = abruf(f"https://mertkanbln.github.io/ebay-melder/foto.json?t={jetzt}")
+        alt = {n: x for n, x in alt.items() if n in arbeit and x["b"] == arbeit[n][0] and jetzt - x["zeit"] < 5 * 3600}
+    except Exception:
+        alt = {}
+    leer = lambda t: any(re.search(m, t, re.IGNORECASE) for m in AUSBLENDEN)
+    for name, (begriffe, namen) in arbeit.items():
+        foto = fotosuche.vorlage(list(gruppen.get(name, {}).values()), leer, jetzt // 3600)
+        if foto and TEMPO and (name not in alt or jetzt - alt[name]["zeit"] > 3000):
+            try:
+                sicher, aehnlich = fotosuche.sortiere(fotosuche.suche(foto, KOPF), begriffe, leer, (), namen)
+                # Sichere Funde sammeln sich über mehrere Fotos, ähnliche kommen immer frisch
+                merk = {a["itemId"]: a for a in alt.get(name, {}).get("s", []) if jetzt - a["_zeit"] < 5 * 3600}
+                merk.update({a["itemId"]: {**a, "_zeit": jetzt} for a in sicher})
+                alt[name] = {"zeit": jetzt, "b": begriffe, "s": list(merk.values()), "l": aehnlich}
+            except (OSError, ValueError) as fehler:
+                print("Bildersuche übersprungen:", repr(fehler)[:100])
+    os.makedirs("_site", exist_ok=True)
+    with open("_site/foto.json", "w", encoding="utf-8") as f:
+        json.dump(alt, f, ensure_ascii=False, separators=(",", ":"))
+    vorbei = time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime())
+    zahl = 0
+    for name, x in alt.items():
+        for liste, ziel in ((x["s"], gruppen.setdefault(name, {})), (x["l"], AEHNLICH.setdefault(name, {}))):
+            for a in liste:
+                if a["itemId"] in schon_da or a.get("itemEndDate") and a["itemEndDate"] < vorbei:
+                    continue
+                schon_da.add(a["itemId"])
+                ziel[a["itemId"]] = a
+                zahl += ziel is not AEHNLICH.get(name)
+    print("Bildersuche:", len(alt), "Produkte,", zahl, "zusätzliche Angebote,",
+          sum(map(len, AEHNLICH.values())), "ähnliche Fotos")
+
+
+if fotosuche.an():
+    try:
+        bilder_suchen()
+    except Exception as fehler:  # darf die Seite nie aufhalten
+        print("Bildersuche übersprungen:", repr(fehler)[:120])
+
 # --- Nicht mehr online: gespeichert werden nur Artikelnummer, Produkt, Datum ---
 SEITE = "https://mertkanbln.github.io/ebay-melder/"
 ARTIKEL = "https://api.ebay.com/buy/browse/v1/item/"
@@ -285,6 +337,8 @@ heute = datetime.now(ZoneInfo("Europe/Berlin")).date()
 aktuell = {}
 for name, angebote in gruppen.items():
     for artikel_id in angebote:
+        if angebote[artikel_id].get("_bild"):
+            continue  # per Bild gefunden: kommt und geht je nach Foto, das ist kein Verkauf
         aktuell.setdefault(nummer(artikel_id), [artikel_id, name])
 
 weg = {n: w for n, w in stand["weg"].items() if n not in aktuell}
@@ -435,6 +489,16 @@ white-space:nowrap}
 padding:5px 8px;border-radius:99px}
 .tipp{background:#6b4fd0}
 .tipp.klein{background:#56678a}
+.tipp.foto{background:#1f7a6d}
+.af{margin:14px 0 4px;border:1px solid #2a3040;border-radius:14px;background:#171b25;padding:0 12px}
+.af summary{display:flex;align-items:center;gap:10px;min-height:54px;font-size:16px;font-weight:700;cursor:pointer;list-style:none}
+.af summary::-webkit-details-marker{display:none}
+.af summary svg{flex:none;color:#ffcb05}
+.af summary b{margin-left:auto;color:#ffcb05}
+.af summary::after{content:'';width:9px;height:9px;margin:-4px 4px 0 6px;border:solid #8b93a7;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.af[open] summary::after{transform:rotate(225deg);margin-top:4px}
+.af p{margin:0 0 12px;color:#a2abc0;font-size:14px;line-height:1.4}
+.af .gitter{padding-bottom:12px}
 .k a .fe{margin:8px 0 2px;padding:7px 9px;border-left:3px solid #56678a;border-radius:9px;background:#0e1117;font-size:13px;line-height:1.5;overflow-wrap:anywhere;color:#a2abc0}
 .k a .fe.gross{border-color:#8f6bff}
 .fe s{color:#ff8a80}
@@ -630,10 +694,12 @@ function zeigen(){
     let n=0;
     sec.querySelectorAll('.k').forEach(k=>{
       k.hidden=!passt(k);
-      if(!k.hidden) n++;
+      if(!k.hidden&&!k.closest('.af')) n++;
     });
+    const af=sec.querySelector('.af');  // "Ähnliche Fotos" zählen getrennt
+    if(af){const z=af.querySelectorAll('.k:not([hidden])').length;af.hidden=!z;af.querySelector('b').textContent=z;}
     sec.querySelector('h2 b').textContent=n;
-    sec.hidden = !n || g!='alle' && sec.dataset.g!=g;
+    sec.hidden = !n&&!(af&&!af.hidden) || g!='alle' && sec.dataset.g!=g;
     if(!sec.hidden) alle+=n;
   });
   el('leer').hidden=alle>0;
@@ -735,7 +801,7 @@ q.onkeydown=e=>{if(e.key=='Enter') q.blur();};
   else if(Date.now()-b.zeit>1800000) b.alt=[...new Set(b.alt.concat(b.jetzt))].slice(-4000);
   const alt=new Set(b.alt);
   document.querySelectorAll('.k').forEach(k=>{
-    if(alt.has(k.dataset.id)) return;
+    if(k.closest('.af')||alt.has(k.dataset.id)) return;
     const n=document.createElement('span');
     n.className='neu'; n.textContent='NEU';
     k.querySelector('.bl').prepend(n);
@@ -823,7 +889,7 @@ document.querySelectorAll('.w').forEach(knopf);
 let mehr=false;
 function bald(){
   const box=$('eb'), jetzt=Date.now(), schon=new Set();
-  const liste=[...document.querySelectorAll(".k[data-a='auktion']")].filter(k=>{
+  const liste=[...document.querySelectorAll("section>.gitter>.k[data-a='auktion']")].filter(k=>{
     const d=k.dataset, rest=Date.parse(d.e)-jetzt;
     if(d.u=='1'||!(rest>0&&rest<=86400000)||schon.has(d.id)) return false;
     schon.add(d.id);
@@ -1205,9 +1271,6 @@ def zeitpunkt(wort, datum, klasse):
     return f"<div class='{klasse}'>{wort}:<br>{text} Uhr</div>"
 
 
-AUSBLENDEN = lade_wert("AUSBLENDEN", [])
-
-
 def suche_guenstig(begriff, ab, start):
     """Neue Sofort-Käufe, billigste zuerst (Preis mit Versand)"""
     return abruf(BASIS + urllib.parse.urlencode({
@@ -1351,7 +1414,8 @@ def karte(a, bestes=False):
                                if bestes else "")
         + ("<span class='feuer'>🔥 Deal</span>" if deal else "")
         + (("<span class='tipp'>Großer Fehler</span>" if tipp.gross(a["_fehler"])
-              else "<span class='tipp klein'>Kleiner Fehler</span>") if a.get("_fehler") else "") + "</span>",
+              else "<span class='tipp klein'>Kleiner Fehler</span>") if a.get("_fehler") else "")
+        + ("<span class='tipp foto'>Per Bild</span>" if a.get("_bild") else "") + "</span>",
         f"<a href='{link}'>",
         f"<img loading='lazy' src='{bild}' alt=''>",
         f"<div><div class='t'>{titel}</div>",
@@ -1516,6 +1580,15 @@ color:#111;font-size:18px;font-weight:800}
 #mc{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;padding:0 14px;margin-bottom:24px!important;
 border:1px solid var(--dli);border-radius:14px;background:var(--dbg);color:var(--dtx);font-size:17px;
 font-weight:600;text-align:left}
+#bf{display:flex;align-items:center;gap:12px;width:100%;min-height:62px;padding:8px 14px;margin-bottom:24px!important;
+  border:1px solid var(--dli);border-radius:14px;background:var(--dbg);color:var(--dtx);font-size:17px;font-weight:700;text-align:left}
+#bf span{flex:1}
+#bf small{display:block;margin-top:2px;color:var(--dt3);font-size:13px;font-weight:400;line-height:1.35}
+#bf i{flex:none;position:relative;width:52px;height:32px;border-radius:16px;background:var(--dli);transition:background .15s}
+#bf i::after{content:'';position:absolute;left:3px;top:3px;width:26px;height:26px;border-radius:50%;background:#fff;
+  box-shadow:0 1px 3px rgba(0,0,0,.35);transition:transform .15s}
+#bf[aria-checked=true] i{background:#3fa676}
+#bf[aria-checked=true] i::after{transform:translateX(20px)}
 #mc span{flex:1}
 #mc small,.ch small{display:block;margin-top:2px;color:var(--dt3);font-size:13px;font-weight:400;line-height:1.35}
 .pk{flex:none;width:12px;height:12px;border-radius:50%;background:var(--dt3)}
@@ -1578,6 +1651,8 @@ MENUE = (
     "<button type='button' data-a='auto'>Automatisch</button></div>"
     "<button type='button' id='mc'><i class='pk'></i><span>Läuft alles?<small></small></span>"
     + zeichen("M9 5l7 7l-7 7", 18) + "</button>"
+    "<h3>Suche</h3><button type='button' id='bf' role='switch' data-an='BILDAN' data-bau='BILDBAU'><span>Bildersuche"
+    "<small id='bg'>Findet falsch geschriebene Angebote über das Foto</small></span><i></i></button>"
     "<h3>Reihenfolge der Reiter</h3><div id='mr'></div>"
     "<p>Am Griff rechts festhalten und nach oben oder unten ziehen.</p>"
     "<button type='button' id='mf'>Fertig</button></div>"
@@ -1632,6 +1707,51 @@ $('mn').onclick=()=>{
 };
 $('mo').onclick=$('mf').onclick=()=>{$('mo').hidden=$('ms').hidden=true;document.body.style.overflow='';};
 document.querySelectorAll('#ma button').forEach(b=>b.onclick=()=>{aussehen(b.dataset.a);farbe();});
+
+// Bildersuche an oder aus: gespeichert wird bei GitHub über bildersuche.yml
+(()=>{
+  const b=$('bf'), REPO='https://api.github.com/repos/MertkanBln/ebay-melder/', TEXT=$('bg').textContent;
+  let an=b.dataset.an=='1', fertig=an, laeuft=false;
+  const merk=(a,o)=>{try{localStorage.setItem('bildersuche',JSON.stringify({an:a,offen:o,zeit:Math.floor(Date.now()/1000)}))}catch(e){}};
+  const zeig=t=>{b.setAttribute('aria-checked',an);$('bg').textContent=t||(an?TEXT:'Ausgeschaltet');};
+  const key=()=>{try{return localStorage.getItem('appkey')}catch(e){return null}};
+  const echt=async k=>{
+    const a=await fetch(REPO+'contents/bildersuche.txt?t='+Date.now(),{cache:'no-store',headers:{Accept:'application/vnd.github.raw+json',...(k?{Authorization:'Bearer '+k}:{})}});
+    if(!a.ok) throw 0;
+    return (await a.text()).split('\\n').some(z=>z.trim()=='an');
+  };
+  try{ // eben umgeschaltet, aber die Seite ist noch nicht neu gebaut
+    const m=JSON.parse(localStorage.getItem('bildersuche'));
+    if(m&&m.zeit>+b.dataset.bau){
+      an=fertig=m.an;
+      if(m.offen) echt(key()).then(x=>{if(!laeuft){an=fertig=x;merk(x,0);zeig();}}).catch(()=>{});
+    }
+  }catch(e){}
+  zeig();
+  b.onclick=async()=>{
+    const k=key();
+    if(!k) return zeig('Dafür fehlt der Schlüssel. Bitte einmal im Reiter eBay auf „Ruhe“ oder „Produkt“ tippen und ihn einsetzen.');
+    an=!an;merk(an,1);zeig();
+    if(laeuft) return;
+    laeuft=true;
+    while(an!=fertig){
+      const ziel=an;
+      let code=0, ok=false;
+      try{code=(await fetch(REPO+'actions/workflows/bildersuche.yml/dispatches',{method:'POST',keepalive:true,
+        headers:{Accept:'application/vnd.github+json',Authorization:'Bearer '+k},body:JSON.stringify({ref:'main',inputs:{stand:ziel?'an':'aus'}})})).status;}catch(e){}
+      for(let i=0;(code==204||code==200)&&i<24&&!ok;i++){
+        await new Promise(f=>setTimeout(f,2500));
+        try{ok=await echt(k)==ziel;}catch(e){}
+      }
+      if(ok) fertig=ziel;
+      else{
+        an=fertig;merk(an,0);laeuft=false;
+        return zeig(code==401?'Der Schlüssel ist abgelaufen. Bitte im Reiter eBay neu einsetzen.':'Nicht gespeichert. Bitte gleich nochmal versuchen.');
+      }
+    }
+    merk(an,0);laeuft=false;zeig();
+  };
+})();
 
 // Läuft alles? Fragt GitHub nach den letzten Läufen und den Schlüsseln
 const API='https://api.github.com/repos/MertkanBln/', LAEUFE='https://github.com/MertkanBln/ebay-melder/actions/workflows/';
@@ -1818,6 +1938,7 @@ document.addEventListener('click',()=>{clearTimeout(uhr);uhr=setTimeout(()=>{
 document.addEventListener('visibilitychange',()=>{if(!document.hidden) sichern();});
 })()</script>"""
 )
+MENUE = MENUE.replace("BILDAN", str(int(fotosuche.an()))).replace("BILDBAU", str(BAU))
 KOPFZEILEN += f"<style>{MENUE_CSS}</style>"
 # Amazon behält sein eigenes buntes Design
 KOPF_FEST = "<script>window.festesDesign='#0c0c14'</script>"
@@ -1935,7 +2056,16 @@ for i, (name, angebote) in enumerate(gruppen.items()):
     seite.append("<div class='gitter'>")
     bestes = guenstigstes(angebote)
     seite += [karte(a, a["itemId"] == bestes) for a in angebote.values()]
-    seite.append("</div></section>")
+    seite.append("</div>")
+    if AEHNLICH.get(name):
+        # ohne Auktions-Erinnerung, dafür gibt es hier keine Kalender-Dateien
+        weitere = [re.sub("<div class='w'></div>", lambda _: "<div class='kn'><a href='" + html.escape(a.get("itemWebUrl", ""))
+                          + "'>🛒 Ansehen</a></div>", karte(a)).replace("<span class='tipp foto'>Per Bild</span>", "")
+                   for a in AEHNLICH[name].values()]
+        seite.append("<details class='af'><summary>" + zeichen("M4 8h3l2-3h6l2 3h3v11H4zM12 10a3.4 3.4 0 1 0 0 6.8a3.4 3.4 0 1 0 0-6.8", 22)
+                     + f"Ähnliche Fotos<b>{len(weitere)}</b></summary><p>Hier passt nur das Foto, der Titel nicht. "
+                     "Bitte selbst prüfen, dafür klingelt dein Handy nicht.</p><div class='gitter'>" + "".join(weitere) + "</div></details>")
+    seite.append("</section>")
 ZEITEN = [
     (5, "5 Minuten"), (10, "10 Minuten"), (15, "15 Minuten"),
     (30, "30 Minuten"), (45, "45 Minuten"), (60, "60 Minuten"),
