@@ -602,7 +602,7 @@ function vorbestellen(){
   });
   if(!sets.length) box.append(neu('p','','Gerade ist kein neues Set angekündigt. Sobald eins kommt, steht es hier und dein Handy meldet sich.'));
   else box.append(neu('p','','Tippe auf die Lupe, wenn dein Handy bei neuen eBay-Angeboten für das Produkt klingeln soll.'));
-  if(V.stand) box.append(neu('p','','Zuletzt geprüft am '+kurz(V.stand)+', einmal am Tag. Preise ohne Versand, sie können sich schnell ändern. Bestellt wird nie automatisch.'));
+  if(V.stand) box.append(neu('p','','Zuletzt geprüft am '+kurz(V.stand)+', jeden Morgen und Montag bis Freitag auch abends. Preise ohne Versand, sie können sich schnell ändern. Bestellt wird nie automatisch.'));
 }
 function zeigNeues(){
   $('vb').hidden=neues!='vor';$('tm').hidden=neues!='dat';
