@@ -2,10 +2,15 @@
 # Set | Produkt | Shop | Preis ohne Versand | Status | zuletzt gesehen | Link | Hinweis
 # Produkt: d36, d18, ttb, bundle, center, blister, koll, tin, mini, upc oder booster
 # Status: ja (vorbestellbar), bald (noch nicht bestellbar), aus (ausverkauft)
-# Stand: 2026-12-30
+# Stand: 2026-12-31
 Flinke Fäuste | d36 | TCGViert | 154.99 | ja | 2026-12-23 | https://www.mydealz.de/deals/pokemon-tcg-36er-display-flinke-fauste-vorbestellung-2900245 | Höchstens 1 pro Person, Link über mydealz
 Flinke Fäuste | d36 | Pokémon Center | 165.99 | ja | 2026-12-15 | https://www.pokemoncenter.com/de-de/category/tcg-cards | Höchstens 2 pro Person
 Flinke Fäuste | bundle | Pokémon Center | 27.99 | ja | 2026-12-15 | https://www.pokemoncenter.com/de-de/category/tcg-cards | Höchstens 3 pro Person
 Flinke Fäuste | bundle | Gate to the Games | 39.90 | aus | 2026-12-30 | https://www.gate-to-the-games.de/Pokemon-Mega-Entwicklung-Flinke-Faeuste-Booster-Bundle-deutsch |
 Flinke Fäuste | ttb | Shophotep | 74.99 | aus | 2026-12-29 | https://shophotep.com/produkt/pokemon-mega-entwicklung-flinke-faeuste-top-trainer-box-deutsche-version/ |
 Flinke Fäuste | ttb | Gate to the Games | 79.90 | aus | 2026-12-30 | https://www.gate-to-the-games.de/Pokemon-Mega-Entwicklung-Flinke-Faeuste-Top-Trainer-Box-deutsch |
+Flinke Fäuste | d36 | Card-Corner |  | bald | 2026-12-31 | https://www.card-corner.de/Pokemon-Flinke-Faeuste-Display | Verkauf startet bald
+Flinke Fäuste | d18 | Card-Corner |  | bald | 2026-12-31 | https://www.card-corner.de/Pokemon-Flinke-Faeuste-18er-Display | Verkauf startet bald
+Flinke Fäuste | ttb | Card-Corner |  | bald | 2026-12-31 | https://www.card-corner.de/Pokemon-Flinke-Faeuste-Top-Trainer-Box | Verkauf startet bald
+Flinke Fäuste | bundle | Card-Corner |  | bald | 2026-12-31 | https://www.card-corner.de/Pokemon-Flinke-Faeuste-Booster-Bundle | Verkauf startet bald
+Flinke Fäuste | center | Card-Corner |  | bald | 2026-12-31 | https://www.card-corner.de/Pokemon-Flinke-Faeuste-Pokemon-Center-TTB | Verkauf startet bald
